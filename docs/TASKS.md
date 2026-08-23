@@ -4,41 +4,41 @@ A phased, checkable build list for VaultView's MVP. Phases are a starting order,
 
 ## Phase 0 — Project scaffolding
 
-- [ ] Backend `package.json` (Express ^5.2.1, Zod, tsx, nodemon, vitest) per `ARCHITECTURE.md` §1
-- [ ] Frontend `package.json` (React ^19.2.8, Vite ^8.2.1, Tailwind v4, marked, highlight.js) — separate package, not an npm workspace
-- [ ] TypeScript configs: `tsconfig.json` (backend) and `tsconfig.client.json` (frontend), strict mode with `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`
-- [ ] Root dev-orchestration script (`concurrently` or equivalent) to run backend + frontend together
-- [ ] Vitest config; `/test/fixtures/` scratch vault directory (small fake vault tree for integration tests, never the real AgentVault)
-- [ ] `.env.example` (vault workspace path, port, etc.)
-- [ ] Repo layout matches `ARCHITECTURE.md` §2 (`/src`, `/frontend`, `/docs`, `/scripts`, `/test`) plus `/skills` (new, holds the agent skill from Phase 6)
+- [x] Backend `package.json` (Express ^5.2.1, Zod, tsx, nodemon, vitest) per `ARCHITECTURE.md` §1
+- [x] Frontend `package.json` (React ^19.2.8, Vite ^8.2.1, Tailwind v4, marked, highlight.js) — separate package, not an npm workspace
+- [x] TypeScript configs: `tsconfig.json` (backend) and `tsconfig.client.json` (frontend), strict mode with `exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`
+- [x] Root dev-orchestration script (`concurrently` or equivalent) to run backend + frontend together
+- [x] Vitest config; `/test/fixtures/` scratch vault directory (small fake vault tree for integration tests, never the real AgentVault)
+- [x] `.env.example` (vault workspace path, port, etc.) — via `ConfigService` (`src/config/config.service.ts`), one property per key with a default, overridden by `.env`/env vars on `load()`
+- [x] Repo layout matches `ARCHITECTURE.md` §2 (`/src`, `/frontend`, `/docs`, `/scripts`, `/test`) plus `/skills` (new, holds the agent skill from Phase 6)
 
 ## Phase 1 — File browser + viewer + git status + compare/diff (integrated)
 
 Per handoff §5 item 1 — build as one feature, not browser-then-status-then-diff.
 
-- [ ] `src/services/vault-git.service.ts`: `spawnSync('git', ...)`-based status (`git status --porcelain=v1`) and diff/show (`git diff`, `git show`)
-- [ ] `src/services/vault-file.service.ts`: read file + parse frontmatter, list folder tree
-- [ ] `src/routes/vault-files.ts`: `GET /api/vault/tree`, `GET /api/vault/file` (SPECIFICATION.md §4)
-- [ ] `src/routes/vault-git.ts`: `GET /api/vault/git/status`, `GET /api/vault/git/diff` (SPECIFICATION.md §4)
-- [ ] Frontend: 3-column file browser (folder → file → breadcrumb) in a slide-out drawer, DevPlanner pattern (`DESIGN.md` §4)
-- [ ] Frontend: markdown preview pane (marked + custom heading-color renderer + highlight.js), `DESIGN.md` §1 palette
-- [ ] Frontend: git status dot per file (clean/modified/staged/untracked), paired with a text/tooltip signal per `DESIGN.md` §5 accessibility note
-- [ ] Frontend: compare/diff view reached per-file from the browser
-- [ ] Integration tests against `/test/fixtures/` scratch vault: tree listing, file read, status, diff
+- [x] `src/services/vault-git.service.ts`: `spawnSync('git', ...)`-based status (`git status --porcelain=v1`) and diff/show (`git diff`, `git show`)
+- [x] `src/services/vault-file.service.ts`: read file + parse frontmatter, list folder tree
+- [x] `src/routes/vault-files.ts`: `GET /api/vault/tree`, `GET /api/vault/file` (SPECIFICATION.md §4)
+- [x] `src/routes/vault-git.ts`: `GET /api/vault/git/status`, `GET /api/vault/git/diff` (SPECIFICATION.md §4)
+- [x] Frontend: 3-column file browser (folder → file → breadcrumb) in a slide-out drawer, DevPlanner pattern (`DESIGN.md` §4)
+- [x] Frontend: markdown preview pane (marked + custom heading-color renderer + highlight.js), `DESIGN.md` §1 palette
+- [x] Frontend: git status dot per file (clean/modified/staged/untracked), paired with a text/tooltip signal per `DESIGN.md` §5 accessibility note
+- [x] Frontend: compare/diff view reached per-file from the browser
+- [x] Integration tests against `/test/fixtures/` scratch vault: tree listing, file read, status, diff
 
 ## Phase 2 — Create/replace REST API + metadata enforcement
 
-- [ ] Zod schemas from `SPECIFICATION.md` §3 in a shared module, imported by routes (and later MCP tools)
-- [ ] `vault-file.service.ts`: implement the create algorithm (`SPECIFICATION.md` §5) — filename/folder derivation, `created`/`updated` derivation, controlled-vocabulary + OKF-status validation, reserved-file protection, path-traversal protection
-- [ ] `vault-file.service.ts`: implement the replace algorithm (`SPECIFICATION.md` §5) — frontmatter re-parse/re-validation, `updated` overwrite, `created` preservation
-- [ ] `POST /api/vault/file`, `PUT /api/vault/file` routes wired to the above
-- [ ] Unit/integration tests against `/test/fixtures/`: valid create, invalid tag rejected, invalid status rejected, reserved-file write rejected, path-traversal attempt rejected, replace of nonexistent path returns 404, replace preserves `created`
+- [x] Zod schemas from `SPECIFICATION.md` §3 in a shared module, imported by routes (and later MCP tools)
+- [x] `vault-file.service.ts`: implement the create algorithm (`SPECIFICATION.md` §5) — filename/folder derivation, `created`/`updated` derivation, controlled-vocabulary + OKF-status validation, reserved-file protection, path-traversal protection
+- [x] `vault-file.service.ts`: implement the replace algorithm (`SPECIFICATION.md` §5) — frontmatter re-parse/re-validation, `updated` overwrite, `created` preservation
+- [x] `POST /api/vault/file`, `PUT /api/vault/file` routes wired to the above
+- [x] Unit/integration tests against `/test/fixtures/`: valid create, invalid tag rejected, invalid status rejected, reserved-file write rejected, path-traversal attempt rejected, replace of nonexistent path returns 404, replace preserves `created`
 
 ## Phase 3 — MCP server
 
-- [ ] `src/mcp/tools.ts`: `vault_tree`, `vault_read_file`, `vault_create_file`, `vault_replace_file`, `vault_git_status`, `vault_git_diff` — each calling the same service functions Phase 1/2's REST routes call, no duplicated logic
-- [ ] Tool descriptions state the metadata-enforcement behavior explicitly (`SPECIFICATION.md` §6)
-- [ ] Smoke-test via an MCP client (manual or scripted) exercising each tool once against `/test/fixtures/`
+- [x] `src/mcp/tools.ts`: `vault_tree`, `vault_read_file`, `vault_create_file`, `vault_replace_file`, `vault_git_status`, `vault_git_diff` — each calling the same service functions Phase 1/2's REST routes call, no duplicated logic
+- [x] Tool descriptions state the metadata-enforcement behavior explicitly (`SPECIFICATION.md` §6)
+- [x] Smoke-test via an MCP client (manual or scripted) exercising each tool once against `/test/fixtures/` — `scripts/mcp-smoke-test.ts` (`npm run mcp:smoke`)
 
 ## Phase 4 — Docker dev/prod setup
 

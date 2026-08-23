@@ -15,7 +15,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the technical design and [d
 
 ## Status
 
-Early scaffolding. See [docs/TASKS.md](docs/TASKS.md) for current progress once created, and [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the REST/MCP API contracts.
+Phases 0–3 of `docs/TASKS.md` are implemented: project scaffolding, the integrated file browser/viewer/git-status/diff feature, the metadata-enforced create/replace REST API, and the MCP server. Docker packaging and the HomeBase adapter (Phases 4–5) are not yet built. See [docs/TASKS.md](docs/TASKS.md) for current progress and [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the REST/MCP API contracts.
 
 ## Tech stack
 
@@ -36,7 +36,18 @@ Early scaffolding. See [docs/TASKS.md](docs/TASKS.md) for current progress once 
 
 ## Development
 
-Docker-based dev loop, following HomeBase's pattern (bind-mounted source, hot reload via nodemon + Vite). See `docs/ARCHITECTURE.md` §3 for details once the Dockerfile and compose files exist.
+Local (non-Docker) dev loop today:
+
+```bash
+npm install
+(cd frontend && npm install)
+cp .env.example .env   # set VAULT_ROOT to a real vault path (defaults to test/fixtures/vault)
+npm run dev             # backend (nodemon) + frontend (Vite) concurrently
+npm test                # Vitest, against test/fixtures/vault-template — never the real vault
+npm run mcp:smoke       # exercises all 6 MCP tools against a scratch fixture vault
+```
+
+A Docker-based dev loop (bind-mounted source, hot reload via nodemon + Vite, SSH-mounted git credentials) is planned for Phase 4 — see `docs/ARCHITECTURE.md` §3.
 
 ## Data source
 

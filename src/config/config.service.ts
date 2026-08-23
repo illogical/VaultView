@@ -1,0 +1,67 @@
+import { existsSync, readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import dotenv from "dotenv";
+
+/**
+ * Central source of truth for env-derived configuration. Every setting is a
+ * property with a default value declared here; `load()` overrides only the
+ * keys actually present in the environment/.env file, so a missing .env
+ * never leaves a property undefined.
+ */
+export class ConfigService {
+  /** Absolute path to the AgentVault vault root. Configurable per environment. */
+  vaultRoot = resolve(process.cwd(), "test/fixtures/vault");
+
+  /** Port the Express backend listens on. */
+  port = 4000;
+
+  /** Node environment. */
+  nodeEnv = "development";
+
+  /** Default `owner` value stamped on files created without one. */
+  vaultDefaultOwner = "Matt / Agent";
+
+  /** Name/path of the git binary invoked via spawnSync. */
+  gitBin = "git";
+
+  private loaded = false;
+
+  /**
+   * Loads `.env` (if present) and applies any matching environment
+   * variables on top of the declared defaults. Idempotent — later calls
+   * are no-ops unless `force` is passed.
+   */
+  load(options: { envPath?: string; force?: boolean } = {}): this {
+    if (this.loaded && !options.force) return this;
+
+    const envPath = options.envPath ?? resolve(process.cwd(), ".env");
+    if (existsSync(envPath)) {
+      const parsed = dotenv.parse(readFileSync(envPath));
+      for (const [key, value] of Object.entries(parsed)) {
+        if (process.env[key] === undefined) process.env[key] = value;
+      }
+    }
+
+    if (process.env["VAULT_ROOT"]) {
+      this.vaultRoot = resolve(process.env["VAULT_ROOT"]);
+    }
+    if (process.env["PORT"]) {
+      const parsedPort = Number(process.env["PORT"]);
+      if (!Number.isNaN(parsedPort)) this.port = parsedPort;
+    }
+    if (process.env["NODE_ENV"]) {
+      this.nodeEnv = process.env["NODE_ENV"];
+    }
+    if (process.env["VAULT_DEFAULT_OWNER"]) {
+      this.vaultDefaultOwner = process.env["VAULT_DEFAULT_OWNER"];
+    }
+    if (process.env["GIT_BIN"]) {
+      this.gitBin = process.env["GIT_BIN"];
+    }
+
+    this.loaded = true;
+    return this;
+  }
+}
+
+export const config = new ConfigService();

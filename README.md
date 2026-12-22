@@ -25,10 +25,30 @@ Done:
 - 3c: the editor and git write backend. Git calls are non-blocking. Single-file stage/unstage/discard/commit is serialized per vault. There is a staged diff, and a lenient raw save with mtime conflict detection.
 - 3d: the viewer, editor, and diff UI, ported in pattern from DevPlanner's Doc Manager. Routes `/view`, `/editor`, and `/diff`, a Zustand store, the git panel, the diff mode switcher, and recent files. Plan and design: [docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md](docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md) §B.
 - 3e: UI polish. The file browser moved to a bottom panel, the diff became a side-by-side viewer in JetBrains style, the markdown preview got real typography, and code blocks are highlighted by Shiki. Plan: [docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md](docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md).
+- 3k: keyboard shortcuts. The file browser works from the keyboard, with a focus ring, and a few app-wide keys switch views and toggle the browser. Press `?` for the list (see [Keyboard shortcuts](#keyboard-shortcuts)). Plan: [docs/features/2026-12-22-keyboard-shortcuts.md](docs/features/2026-12-22-keyboard-shortcuts.md).
 - 4: Docker.
 - 5: the standalone Tailscale Service. The production container is up; the remaining manual checks (reaching it from another device, reboot survival) are listed under Phase 5 in [docs/TASKS.md](docs/TASKS.md).
 
 See [docs/TASKS.md](docs/TASKS.md) for current progress and [docs/SPECIFICATION.md](docs/SPECIFICATION.md) (including §4.4, the browser routes) for the REST/MCP API contracts.
+
+## Keyboard shortcuts
+
+Press `?` anywhere outside a text field, or click the ? in the bottom bar, for the full list. On a Mac, ⌘ replaces Ctrl and ⌥ replaces Alt.
+
+| Keys | Action |
+|---|---|
+| Ctrl+B | Open the file browser and focus it; press again to close it |
+| Alt+1 / Alt+2 / Alt+3 | View / Editor / Diff for the open file |
+| ? | Shortcuts overlay |
+| Esc | Close the overlay, a menu, or the file browser |
+| Ctrl+S | Save (Editor) |
+| F7 / Shift+F7 | Next / previous difference (Diff) |
+
+**In the file browser:**
+- ↑ / ↓ move through a column. In a folder column, they open each folder as you go, as in Finder.
+- ← / → move between columns without changing what's open.
+- Home / End jump to the first or last item.
+- Enter opens a folder or file. The page type stays the same, and the browser stays open.
 
 ## Tech stack
 
@@ -58,7 +78,7 @@ cp .env.example .env   # set VAULT_ROOT to a real vault path (defaults to test/f
 bun run dev             # backend (bun --watch) + frontend (Vite) concurrently
 bun run test            # bun test: backend suites against test/fixtures/vault-template, plus frontend tests (frontend/src/__tests__) — never the real vault
 bun run test:node       # the same suites under Vitest on Node (portability check)
-bun run test:e2e        # Playwright: the diff viewer in Chromium against a scratch vault (first time: bunx playwright install chromium)
+bun run test:e2e        # Playwright: the diff viewer and keyboard shortcuts in Chromium against a scratch vault (first time: bunx playwright install chromium)
 bun run fixtures:diff   # regenerate the golden git diffs in test/fixtures/diffs after changing a case
 bun run typecheck       # backend and frontend
 bun run mcp:smoke       # exercises all 6 MCP tools against a scratch fixture vault

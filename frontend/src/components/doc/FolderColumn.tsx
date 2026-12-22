@@ -2,6 +2,10 @@ import { useEffect, useRef } from "react";
 import type { TreeNode } from "../../lib/types.js";
 
 interface Props {
+  /** This column's index in the chain, for keyboard navigation (`data-pane`). */
+  pane: number;
+  /** The row that is the chain's one Tab stop, if it is in this column. */
+  cursorIndex: number | null;
   /** Header: "AgentVault" for the root, else the folder whose children these are. */
   label: string;
   folders: TreeNode[];
@@ -14,8 +18,8 @@ interface Props {
   onOpen: (folder: TreeNode) => void;
 }
 
-/** One column of the folder chain (FolderChain). */
-export function FolderColumn({ label, folders, selectedName, width, pinned = false, className = "", onOpen }: Props) {
+/** One column of the folder chain (FolderChain), which handles its keys. */
+export function FolderColumn({ pane, cursorIndex, label, folders, selectedName, width, pinned = false, className = "", onOpen }: Props) {
   const selectedRef = useRef<HTMLButtonElement>(null);
 
   // A long column keeps its selected folder in view.
@@ -34,7 +38,7 @@ export function FolderColumn({ label, folders, selectedName, width, pinned = fal
         {label}
       </div>
       <ul className="min-h-0 flex-1 overflow-y-auto pb-2">
-        {folders.map((folder) => {
+        {folders.map((folder, index) => {
           const selected = folder.name === selectedName;
           const children = folder.children ?? [];
           const fileCount = children.filter((n) => n.type === "file").length;
@@ -47,7 +51,10 @@ export function FolderColumn({ label, folders, selectedName, width, pinned = fal
                 onClick={() => onOpen(folder)}
                 title={folder.name}
                 aria-current={selected ? "true" : undefined}
-                className={`flex w-full min-w-0 items-center gap-2 border-l-2 py-1 pl-2.5 pr-2 text-left text-sm transition-colors duration-100 ${
+                tabIndex={index === cursorIndex ? 0 : -1}
+                data-pane={pane}
+                data-index={index}
+                className={`focus-ring flex w-full min-w-0 items-center gap-2 border-l-2 py-1 pl-2.5 pr-2 text-left text-sm transition-colors duration-100 ${
                   selected ? "border-accent bg-select text-accent" : "border-transparent text-gray-300 hover:bg-gray-850"
                 }`}
               >
@@ -85,6 +92,8 @@ export function FolderRail({ name, parent, path, onExpand }: RailProps) {
     <button
       type="button"
       onClick={onExpand}
+      // Not a Tab stop of its own: ← into it expands it (FolderChain).
+      tabIndex={-1}
       title={path}
       aria-label={`Show the ${parent} folders`}
       className="animate-column-in flex w-8 shrink-0 justify-center overflow-hidden border-r border-line bg-bg-app py-2 text-xs text-gray-400 transition-colors hover:bg-gray-850 hover:text-accent"

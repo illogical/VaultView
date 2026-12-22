@@ -3,7 +3,6 @@ import type { GitStatus, TreeNode } from "../../lib/types.js";
 import { useAppStore } from "../../store/index.js";
 import { BrowserSkeleton } from "./BrowserSkeleton.js";
 import { FileBreadcrumb } from "./FileBreadcrumb.js";
-import { FileColumn } from "./FileColumn.js";
 import { FolderChain } from "./FolderChain.js";
 
 function findChildren(tree: TreeNode[], segments: string[]): TreeNode[] | null {
@@ -52,6 +51,8 @@ export function FileBrowserColumns({ folder, onFolderChange, selectedPath, onOpe
   const scanFailed = useAppStore((s) => s.browserScanFailed);
   const statusByPath = useAppStore((s) => s.statusByPath);
   const loadBrowser = useAppStore((s) => s.loadBrowser);
+  const focusRequested = useAppStore((s) => s.browserFocusPending);
+  const clearBrowserFocus = useAppStore((s) => s.clearBrowserFocus);
 
   useEffect(() => {
     void loadBrowser();
@@ -70,6 +71,8 @@ export function FileBrowserColumns({ folder, onFolderChange, selectedPath, onOpe
       onFolderChange={onFolderChange}
       selectedPath={selectedPath}
       onOpenFile={onOpenFile}
+      focusRequested={focusRequested}
+      onFocusTaken={clearBrowserFocus}
     />
   );
 }
@@ -85,6 +88,9 @@ export interface FileBrowserColumnsViewProps {
   onFolderChange: (folder: string) => void;
   selectedPath: string | null;
   onOpenFile: (path: string) => void;
+  /** Move focus into the chain (Ctrl/⌘+B), and say when it has. */
+  focusRequested?: boolean;
+  onFocusTaken?: () => void;
   /** Fixed row width for static rendering and tests. */
   containerWidth?: number;
 }
@@ -98,6 +104,8 @@ export function FileBrowserColumnsView({
   onFolderChange,
   selectedPath,
   onOpenFile,
+  focusRequested = false,
+  onFocusTaken,
   containerWidth,
 }: FileBrowserColumnsViewProps) {
   const segments = useMemo(() => (folder ? folder.split("/") : []), [folder]);
@@ -131,7 +139,11 @@ export function FileBrowserColumnsView({
         segments={shownSegments}
         onNavigate={onFolderChange}
         {...(containerWidth !== undefined ? { containerWidth } : {})}
-        files={<FileColumn files={files} selectedPath={selectedPath} onSelect={(file) => onOpenFile(file.path)} />}
+        files={files}
+        selectedPath={selectedPath}
+        onOpenFile={onOpenFile}
+        focusRequested={focusRequested}
+        {...(onFocusTaken ? { onFocusTaken } : {})}
       />
     </div>
   );

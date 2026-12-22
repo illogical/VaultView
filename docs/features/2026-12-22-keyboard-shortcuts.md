@@ -3,7 +3,7 @@ type: implementation-plan
 title: "VaultView: keyboard shortcuts, starting with the file browser"
 description: "Arrow-key navigation across the folder column chain and files with a visible focus ring, a small set of app-wide shortcuts in VS Code / Finder style, and a '?' shortcuts overlay."
 tags: [Plan, Software, UI]
-status: in-progress
+status: done
 owner: "Matt / Agent"
 created: 2026-12-22
 updated: 2026-12-22
@@ -19,7 +19,7 @@ The bottom file browser (Phase 3i) can only be used with a mouse. Wanted (Matt, 
 2. **A small set of app-wide shortcuts** that follow VS Code and Finder conventions.
 3. **A "?" overlay** that lists every shortcut.
 
-Quick search (a fuzzy finder in the style of Raycast or VS Code's command palette) is **not part of this phase**. It has its own plan: `docs/features/2026-12-22-search-palette-and-usage-ranking.md` (Phase 3k). This phase keeps Ctrl/⌘+K and Ctrl/⌘+P free for it.
+Quick search (a fuzzy finder in the style of Raycast or VS Code's command palette) is **not part of this phase**. It has its own plan: `docs/features/2026-12-22-search-palette-and-usage-ranking.md` (Phase 3l). This phase keeps Ctrl/⌘+K and Ctrl/⌘+P free for it.
 
 ## Existing keys (unchanged)
 
@@ -38,7 +38,7 @@ None of these are rebound. The overlay lists them.
 - **Up/Down in a folder column open the folder at once**, as in Finder's column view. The tree is cached in the store, so this costs nothing.
 - **Up/Down move within the focused pane, and Left/Right move between panes.** ← moves to the parent pane and → to the child pane. The files pane is a plain list.
 - **Ctrl/⌘+B toggles the file browser.**
-- **Quick open is deferred** to Phase 3k.
+- **Quick open is deferred** to Phase 3l.
 - **Built in two stages**, because another thread was changing the diff code in the same working tree:
   - **Stage A:** new files only. These are this plan and the pure modules with their unit tests.
   - **Stage B:** wiring into the components, after that thread's work is committed.
@@ -87,7 +87,7 @@ The key handling lives in pure modules, with no DOM and no React. That way the l
 ### `frontend/src/lib/shortcuts.ts`
 
 - **The `SHORTCUTS` table.** Each entry has `id`, `group`, `keys` (tokens such as `Mod`, `Alt`, `Shift`, `B`), `description`, an optional `command` and `whileTyping`.
-  - Both the overlay and the Phase 3k palette's `>` commands are built from this table.
+  - Both the overlay and the Phase 3l palette's `>` commands are built from this table.
   - Entries for keys that are handled elsewhere (Ctrl+S, F7, the browser keys) have no `command`: they are there to be listed.
 - **`matchShortcut(keyLike, { typing, mac })`** returns a `CommandId`, or null.
 - **`formatKeys(keys, mac)`** turns key tokens into labels: ⌘ ⌥ ⇧ on a Mac, Ctrl Alt Shift elsewhere.
@@ -99,10 +99,10 @@ The key handling lives in pure modules, with no DOM and no React. That way the l
   - Rows get `tabIndex` (0 only on the cursor row) and `data-pane`/`data-index`.
   - One `onKeyDown` on the chain row calls `browserKey`, then `onNavigate` / `onOpenFile` / `setExpanded` (rails), then focuses the new cursor row with `scrollIntoView({ block: "nearest", inline: "nearest" })`.
   - `FolderChain` owns the cursor, and receives the files as data rather than as a `ReactNode`.
-- **The `focus-ring` utility** in `index.css`: a 1px `accent` outline at `outline-offset: -2px`, so the column's `overflow` doesn't clip it, shown on `:focus-visible` only.
+- **The `focus-ring` utility** in `index.css`: a 1px `accent` outline at `outline-offset: -1px`, so the column's `overflow` doesn't clip it, shown on `:focus-visible` only.
 - **`useAppShortcuts()`** in `components/layout/` puts one `window` keydown listener in `AppShell.tsx`.
-  - Moving focus into the browser goes through a `browserFocusRequest` counter in `ui-slice.ts`.
-  - The panel saves `document.activeElement` when it opens and gives focus back when it closes.
+  - Moving focus into the browser goes through a `browserFocusPending` flag in `ui-slice.ts`. The chain clears the flag once it has taken focus. If the tree is still loading, the request waits for the chain.
+  - The panel (`#file-browser`) remembers where focus came from when it entered the panel, and gives focus back there when the panel closes with focus inside.
 - **`ShortcutsOverlay.tsx`.**
   - A `role="dialog"` with `aria-modal`, grouped as App, File browser, Editor and Diff.
   - Its Esc listener runs on `window` in the capture phase and calls `preventDefault`, so the panel stays open.
@@ -116,13 +116,13 @@ Stage A (new files only):
 - [x] `lib/shortcuts.ts` and its unit tests (2026-12-22)
 
 Stage B (after the diff thread's work is committed):
-- [ ] Phase 3j in `docs/TASKS.md`
-- [ ] Roving focus and keys in `FolderChain` / `FolderColumn` / `FileColumn`; files in CSS columns
-- [ ] `focus-ring` utility
-- [ ] `useAppShortcuts` in `AppShell`, with focus handoff and return
-- [ ] `ShortcutsOverlay`, and a "?" button in the bottom bar
-- [ ] DOM tests (happy-dom) and e2e specs (Playwright, read-only on the vault)
-- [ ] README Shortcuts section; focus ring, file order and overlay in DESIGN.md; key modules in ARCHITECTURE.md
+- [x] Phase 3k in `docs/TASKS.md` (2026-12-22)
+- [x] Roving focus and keys in `FolderChain` / `FolderColumn` / `FileColumn`; files in CSS columns
+- [x] `focus-ring` utility
+- [x] `useAppShortcuts` in `AppShell`, with focus handoff and return
+- [x] `ShortcutsOverlay`, and a "?" button in the bottom bar
+- [x] DOM tests (happy-dom) and e2e specs (Playwright, on the scratch vault)
+- [x] README Shortcuts section; focus ring, file order and overlay in DESIGN.md. ARCHITECTURE.md doesn't list `lib/` modules, so it needs no change.
 
 ## Verification
 
@@ -145,3 +145,29 @@ Stage B (after the diff thread's work is committed):
 - `lib/browser-keys.ts` and `lib/shortcuts.ts`, with 42 unit tests in `browser-keys.test.ts` and `shortcuts.test.ts`. They pass with `bun test <those files>`, and the frontend typecheck is clean.
 - One rule changed while writing the tests. An earlier draft let → open a folder that was focused but not open. That broke "← then → → returns to the same place". → now only moves focus, like ←, so from the open folder's subfolder column it goes on to that folder's files.
 - The full suite was not run, because the diff thread's work in the same tree was still in progress.
+
+**Stage B (2026-12-22).**
+- **Built:**
+  - The browser keys in `FolderChain` (roving tabindex, `data-pane`/`data-index` rows, rails expanding when the cursor enters them, a column kept expanded while focus is in it);
+  - files in CSS columns;
+  - `focus-ring`;
+  - `useAppShortcuts` (Ctrl/⌘+B, Alt/⌥+1/2/3, ?);
+  - `ShortcutsOverlay` and the "?" button in the bottom bar;
+  - key hints in the tooltips of the top nav and the Files button.
+- **Two bugs found and fixed along the way:**
+  - **Focus sometimes went to the old row.** In about 1 run in 3, a key pressed right after a navigation focused the row it came from. The cause: the pending-focus flag was a plain boolean. An effect left over from an earlier commit (the rail reset after a navigation) consumed it while the cursor was still the old one. The request now holds the exact cursor state it was made for, and only the render that carries that state acts on it. After the fix, the keyboard e2e spec passed 70 runs out of 70.
+  - **Escape closed the whole panel while the breadcrumb "…" menu was open.** The panel's document listener is added before the menu's, so in the bubble phase it ran first. The menu's listener now runs in the capture phase.
+- **Test tooling:**
+  - `__tests__/support/dom.ts` gained `ensureDom()`. The module is evaluated only once, so a second DOM test file had no DOM after the first one released it (49 `document is not defined` failures in `diff-view.test.tsx`).
+  - `__tests__/support/screen.ts` always queries the current `document.body`. Testing Library's own `screen` stays bound to the first document it saw.
+  - Both DOM test files call `ensureDom()` in `beforeAll`.
+- **Tests:**
+  - 11 DOM tests (`browser-keyboard.test.tsx`) and 7 Playwright specs (`e2e/keyboard.spec.ts`).
+  - `bun run test`: 590 pass. `bun run test:e2e`: 17 pass. `bun run typecheck` is clean.
+- **Checked in Chromium against the Docker instance and the real vault (read-only):**
+  - from a cold start, Ctrl+B focuses the open file once the first tree load finishes (about 1.9 s);
+  - at 760 px, ← walks from a file six levels deep to the root, expanding each rail, and → → … comes back without changing the URL;
+  - Escape closes the "…" menu, then the panel;
+  - the overlay, then the panel;
+  - the files fill top to bottom.
+- **Not covered by e2e:** rails and the "…" menu. The scratch vault is only three levels deep. Both are covered by the unit tests and the manual check above.

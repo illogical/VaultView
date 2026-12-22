@@ -1,6 +1,9 @@
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { type FocusEvent, type PointerEvent, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BROWSER_MIN_HEIGHT, useAppStore } from "../../store/index.js";
 import { FileBrowserColumns } from "./FileBrowserColumns.js";
+
+/** The panel's id: the app-wide Ctrl/⌘+B checks whether focus is inside it. */
+export const FILE_BROWSER_ID = "file-browser";
 
 /** The panel never takes more than this share of the window. */
 const MAX_SHARE = 0.75;
@@ -73,6 +76,24 @@ export function FileBrowserPanel({ currentPath, onOpenFile }: FileBrowserPanelPr
     return () => document.removeEventListener("keydown", onKey);
   }, [open, setOpen]);
 
+  // Where focus came from when it entered the panel, so closing the panel gives it back.
+  const sectionRef = useRef<HTMLElement>(null);
+  const returnFocus = useRef<HTMLElement | null>(null);
+  const onFocusIn = (e: FocusEvent<HTMLElement>) => {
+    const from = e.relatedTarget as HTMLElement | null;
+    if (!e.currentTarget.contains(from)) returnFocus.current = from;
+  };
+  // Runs as the panel turns inert, before the browser moves focus off it on its own.
+  useLayoutEffect(() => {
+    if (open) return;
+    const active = document.activeElement as HTMLElement | null;
+    const target = returnFocus.current;
+    returnFocus.current = null;
+    if (!active || !sectionRef.current?.contains(active)) return;
+    if (target?.isConnected) target.focus();
+    else active.blur();
+  }, [open]);
+
   const height = clampHeight(dragHeight ?? storedHeight);
   const folder = browserFolder ?? (currentPath ? dirname(currentPath) : "");
 
@@ -95,6 +116,9 @@ export function FileBrowserPanel({ currentPath, onOpenFile }: FileBrowserPanelPr
 
   return (
     <section
+      ref={sectionRef}
+      id={FILE_BROWSER_ID}
+      onFocus={onFocusIn}
       aria-label="File browser"
       aria-hidden={!open}
       inert={!open}

@@ -1,6 +1,7 @@
-import { releaseDom, scrolledInto } from "./support/dom.js"; // first: the DOM must exist before React DOM loads
-import { afterAll, afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { ensureDom, releaseDom, scrolledInto } from "./support/dom.js"; // first: the DOM must exist before React DOM loads
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
+import { screen } from "./support/screen.js";
 import { DiffView } from "../components/doc/DiffView.js";
 import { useAppStore } from "../store/index.js";
 import { corpusCase, fileLines, loadDiffCorpus } from "./support/diff-corpus.js";
@@ -34,6 +35,7 @@ beforeEach(() => {
   setPrefs({});
 });
 afterEach(() => cleanup());
+beforeAll(() => ensureDom());
 afterAll(() => releaseDom());
 
 describe("DiffView draws both files, line for line, for every corpus case", () => {

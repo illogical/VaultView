@@ -304,6 +304,19 @@ body {
   );
 }
 
+/* ─── Keyboard focus (docs/features/2026-12-22-keyboard-shortcuts.md) ───
+   A 1px accent outline drawn just inside the element, so a column's overflow
+   doesn't clip it, and only for keyboard focus (:focus-visible), never on a
+   mouse click. */
+
+@utility focus-ring {
+  outline: none;
+  &:focus-visible {
+    outline: 1px solid var(--color-accent);
+    outline-offset: -1px;
+  }
+}
+
 /* ─── Motion (docs/features/2026-12-22-folder-column-chain-and-tree-cache.md) ─
    Small and quick: columns slide in, rows and git dots fade in, the first-load
    skeleton shimmers, a background refresh slides a thin bar. All of it is off

@@ -1,7 +1,7 @@
 /**
  * Every keyboard shortcut, in one table (docs/features/2026-12-22-keyboard-shortcuts.md).
  * The "?" overlay is drawn from it, and so are the commands of the search
- * palette later (Phase 3k). An entry with a `command` is run by the app-wide
+ * palette later (Phase 3l). An entry with a `command` is run by the app-wide
  * listener. One without is handled elsewhere (the editor, the diff view, the
  * file browser) and is listed so the overlay is complete.
  */

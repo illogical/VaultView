@@ -2,6 +2,9 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { FileBrowserPanel } from "../doc/FileBrowserPanel.js";
 import { BottomBar } from "./BottomBar.js";
+import { ShortcutsOverlay, currentPlatform } from "./ShortcutsOverlay.js";
+import { useAppShortcuts } from "./useAppShortcuts.js";
+import { isMacPlatform } from "../../lib/shortcuts.js";
 import { RecentFilesSidebar } from "../doc/RecentFilesSidebar.js";
 import { selectIsDirty, useAppStore } from "../../store/index.js";
 
@@ -27,6 +30,10 @@ export function AppShell() {
   const toggleBrowser = useAppStore((s) => s.toggleBrowser);
   const recentOpen = useAppStore((s) => s.recentOpen);
   const toggleRecent = useAppStore((s) => s.toggleRecent);
+
+  useAppShortcuts(search);
+  const mac = isMacPlatform(currentPlatform());
+  const alt = mac ? "⌥" : "Alt+";
 
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
@@ -59,13 +66,13 @@ export function AppShell() {
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-bg-titlebar px-4 py-2">
         <span className="text-lg font-semibold text-accent">VaultView</span>
         <nav aria-label="Document views" className="flex items-center gap-1">
-          <NavLink to={`/view${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
+          <NavLink to={`/view${search}`} title={`View (${alt}1)`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
             View
           </NavLink>
-          <NavLink to={`/editor${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
+          <NavLink to={`/editor${search}`} title={`Editor (${alt}2)`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
             Editor
           </NavLink>
-          <NavLink to={`/diff${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
+          <NavLink to={`/diff${search}`} title={`Diff (${alt}3)`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
             Diff
           </NavLink>
         </nav>
@@ -82,6 +89,7 @@ export function AppShell() {
             type="button"
             onClick={toggleBrowser}
             aria-pressed={browserOpen}
+            title={`File browser (${mac ? "⌘B" : "Ctrl+B"})`}
             className="rounded bg-gray-850 px-3 py-1 text-sm hover:bg-gray-750"
           >
             {browserOpen ? "Hide files" : "Files"}
@@ -105,6 +113,7 @@ export function AppShell() {
         }}
       />
       <BottomBar path={path} />
+      <ShortcutsOverlay />
     </div>
   );
 }

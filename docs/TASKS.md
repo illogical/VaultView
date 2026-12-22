@@ -127,6 +127,26 @@ Plan: `docs/features/2026-12-22-diff-viewer-test-coverage.md`.
 - [x] Fixes the tests found: opened folds leaked between layouts (now kept per layout); F7 did nothing while the Collapse checkbox had focus (only text fields swallow it now); multi-file diffs sized the second file's first gap from the first file
 - [x] Lines in a modified block pair by similarity, not position (was an `it.todo`; plan: `docs/features/2026-12-22-similarity-line-pairing.md`). A weighted LCS over word-overlap scores (threshold 0.5) picks non-crossing pairs. Lines between those pairs pair by position, and only the surplus gets filler. Blocks over 50×50 lines fall back to positional pairing. `code-ts-refactor` now shows `loadConfig` beside `readConfig`; its two screenshot baselines are updated (2026-12-22)
 
+## Phase 3k — Keyboard shortcuts (file browser first)
+
+Plan: `docs/features/2026-12-22-keyboard-shortcuts.md`.
+
+- [x] `lib/browser-keys.ts` (pure): ↑/↓ open folders as they move (Finder), ← / → move focus between panes only, Home/End, Enter opens; `cursorFor` re-places the cursor after the chain changes (2026-12-22)
+- [x] `lib/shortcuts.ts` (pure): one `SHORTCUTS` table for the listener and the overlay; Ctrl/⌘+B, Alt/⌥+1/2/3 (by `code`), `?` (not while typing); Ctrl/⌘+K and Ctrl/⌘+P left free for search
+- [x] Browser: roving tabindex across the chain, `focus-ring` utility, rails expand when the cursor enters them, files in top-to-bottom CSS columns
+- [x] App: `useAppShortcuts` in `AppShell`; Ctrl/⌘+B opens/focuses/closes, with focus returned on close; key hints in the nav and Files tooltips
+- [x] `ShortcutsOverlay` ("?" or the bottom bar's ? button); Escape closes the overlay, then the breadcrumb menu (now a capture-phase listener, so it no longer closes the panel), then the panel
+- [x] Tests: 42 unit, 11 DOM (`browser-keyboard.test.tsx`), 7 Playwright (`e2e/keyboard.spec.ts`); `support/dom.ts` `ensureDom()` and `support/screen.ts` so several DOM test files can share one process. 590 unit and 17 e2e tests pass; checked against the real vault (read-only) at 1600 and 760 px
+
+## Phase 3l — Search palette and usage ranking (planned, not started)
+
+Plan to come: `docs/features/2026-12-22-search-palette-and-usage-ranking.md`. Decisions so far (Matt, 2026-12-22):
+- A Raycast / VS Code–style fuzzy finder on Ctrl/⌘+K (and Ctrl/⌘+P for files only), with `>` commands from the `SHORTCUTS` table.
+- Results grouped by top-level vault folder, with 99-Archive always last, and file-type icons from VS Code.
+- Before you type: Frequent, Recent and Changed this week, with a preview pane.
+- Ranking: views count when opened with intent (from search or Recent, open for 10 s or more, or edited); edits count three times as much. The score halves every 14 days, with a separate boost for recently modified files. "Reset ranking" is in the palette's actions menu.
+- Usage is stored in `bun:sqlite` in VaultView's data folder, never in the vault.
+
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK

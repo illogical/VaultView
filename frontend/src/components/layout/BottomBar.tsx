@@ -16,6 +16,7 @@ export function BottomBar({ path }: { path: string | null }) {
   const open = useAppStore((s) => s.browserOpen);
   const toggleBrowser = useAppStore((s) => s.toggleBrowser);
   const openBrowserAt = useAppStore((s) => s.openBrowserAt);
+  const toggleShortcuts = useAppStore((s) => s.toggleShortcuts);
   const state = useAppStore((s) => (path ? s.statusByPath[path] : undefined));
   const { pathname } = useLocation();
 
@@ -76,19 +77,30 @@ export function BottomBar({ path }: { path: string | null }) {
         </svg>
       </button>
 
-      {path && state !== undefined && (
-        <div className="z-10 ml-auto flex shrink-0 items-center gap-3">
-          {showDiffLink && (
-            <Link to={`/diff?path=${encodeURIComponent(path)}`} className="rounded px-2 py-0.5 text-link hover:bg-gray-850">
-              Diff
-            </Link>
-          )}
-          <span className="flex items-center gap-1.5">
-            <GitStatusDot status={state} />
-            {GIT_STATE_LABEL[state]}
-          </span>
-        </div>
-      )}
+      <div className="z-10 ml-auto flex shrink-0 items-center gap-3">
+        {path && state !== undefined && (
+          <>
+            {showDiffLink && (
+              <Link to={`/diff?path=${encodeURIComponent(path)}`} className="rounded px-2 py-0.5 text-link hover:bg-gray-850">
+                Diff
+              </Link>
+            )}
+            <span className="flex items-center gap-1.5">
+              <GitStatusDot status={state} />
+              {GIT_STATE_LABEL[state]}
+            </span>
+          </>
+        )}
+        <button
+          type="button"
+          onClick={toggleShortcuts}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts (?)"
+          className="focus-ring h-5 w-5 rounded-full border border-gray-700 font-mono text-[11px] leading-none text-gray-500 hover:border-gray-500 hover:text-gray-200"
+        >
+          ?
+        </button>
+      </div>
     </div>
   );
 }

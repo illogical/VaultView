@@ -68,12 +68,21 @@ export interface UiSlice {
   gitPanelOpen: boolean;
   /** Recently opened files, newest first, capped and persisted in localStorage. */
   recent: string[];
+  /** Ctrl/⌘+B asked the browser to take focus; the column chain clears it once it has. */
+  browserFocusPending: boolean;
+  /** The "?" keyboard shortcuts overlay. */
+  shortcutsOpen: boolean;
   setBrowserOpen: (open: boolean) => void;
   toggleBrowser: () => void;
   setBrowserHeight: (height: number) => void;
   /** Opens the browser showing `folder` ("" is the vault root). */
   openBrowserAt: (folder: string) => void;
   setBrowserFolder: (folder: string) => void;
+  /** Asks the browser's column chain to take focus (it opens the browser too). */
+  requestBrowserFocus: () => void;
+  clearBrowserFocus: () => void;
+  setShortcutsOpen: (open: boolean) => void;
+  toggleShortcuts: () => void;
   setDiffLayout: (layout: DiffLayout) => void;
   setDiffCollapseUnchanged: (collapse: boolean) => void;
   toggleRecent: () => void;

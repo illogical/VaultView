@@ -5,32 +5,40 @@ import { GitStatusDot } from "./GitStatusDot.js";
 interface Props {
   files: TreeNode[];
   selectedPath: string | null;
+  /** The row that is the chain's one Tab stop, if it is in the files. */
+  cursorIndex?: number | null;
   onSelect: (file: TreeNode) => void;
 }
 
 /**
- * The files of the open folder, laid out in as many columns as the bottom
- * panel's width allows. Each row shows the date stamp, then the title from the
- * filename (`parseVaultFilename`); the full name is in the tooltip.
+ * The files of the open folder, in as many columns as the bottom panel's width
+ * allows. They fill top to bottom, then the next column, like an `ls` listing,
+ * so ↓ moves down on screen (docs/features/2026-12-22-keyboard-shortcuts.md).
+ * Each row shows the date stamp, then the title from the filename
+ * (`parseVaultFilename`); the full name is in the tooltip. FolderChain handles
+ * the keys.
  */
-export function FileColumn({ files, selectedPath, onSelect }: Props) {
+export function FileColumn({ files, selectedPath, cursorIndex = null, onSelect }: Props) {
   return (
     <div className="min-w-0 flex-1 overflow-y-auto">
       <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
         Files{files.length > 0 && <span className="ml-1.5 font-mono font-normal normal-case text-gray-600">{files.length}</span>}
       </div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-x-2 px-1 pb-2">
-        {files.map((file) => {
+      <ul className="columns-[18rem] gap-x-2 px-1 pb-2">
+        {files.map((file, index) => {
           const { title, stamp } = parseVaultFilename(file.name);
           const selected = selectedPath === file.path;
           return (
-            <li key={file.path} className="animate-row-in min-w-0">
+            <li key={file.path} className="animate-row-in min-w-0 break-inside-avoid">
               <button
                 type="button"
                 onClick={() => onSelect(file)}
                 title={file.name}
                 aria-current={selected ? "page" : undefined}
-                className={`flex w-full min-w-0 items-center gap-2 rounded border-l-2 px-2 py-1 text-left text-sm hover:bg-gray-850 ${
+                tabIndex={index === cursorIndex ? 0 : -1}
+                data-pane="files"
+                data-index={index}
+                className={`focus-ring flex w-full min-w-0 items-center gap-2 rounded border-l-2 px-2 py-1 text-left text-sm hover:bg-gray-850 ${
                   selected ? "border-accent bg-select text-accent" : "border-transparent text-gray-300"
                 }`}
               >

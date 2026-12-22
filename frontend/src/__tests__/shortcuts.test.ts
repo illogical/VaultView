@@ -64,7 +64,7 @@ describe("matchShortcut", () => {
     expect(matchShortcut(key("s", { ctrlKey: true }), pc)).toBeNull();
     expect(matchShortcut(key("F7"), pc)).toBeNull();
     expect(matchShortcut(key("Escape"), pc)).toBeNull();
-    // Reserved for the search palette (Phase 3k).
+    // Reserved for the search palette (Phase 3l).
     expect(matchShortcut(key("k", { ctrlKey: true }), pc)).toBeNull();
     expect(matchShortcut(key("p", { ctrlKey: true }), pc)).toBeNull();
   });

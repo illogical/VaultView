@@ -42,14 +42,17 @@ export function FileBreadcrumb({ segments, onNavigate }: Props) {
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      e.preventDefault(); // closes the menu, not the whole browser panel
+      // Closes the menu, not the whole browser panel. Capture phase: the panel's
+      // listener was added first, so in the bubble phase it would run first.
+      if (e.defaultPrevented) return; // the shortcuts overlay took it
+      e.preventDefault();
       setMenuOpen(false);
     };
     document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("keydown", onKey);
+    document.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey, true);
     };
   }, [menuOpen]);
 

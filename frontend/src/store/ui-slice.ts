@@ -85,6 +85,8 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set, get)
     recentOpen: true,
     gitPanelOpen: true,
     recent: loadRecent(),
+    browserFocusPending: false,
+    shortcutsOpen: false,
 
     setBrowserOpen: (open: boolean) => setPrefs({ browserOpen: open }),
     toggleBrowser: () => setPrefs({ browserOpen: !get().browserOpen }),
@@ -94,6 +96,13 @@ export const createUiSlice: StateCreator<AppState, [], [], UiSlice> = (set, get)
       setPrefs({ browserOpen: true });
     },
     setBrowserFolder: (folder: string) => set({ browserFolder: folder }),
+    requestBrowserFocus: () => {
+      set({ browserFocusPending: true });
+      if (!get().browserOpen) setPrefs({ browserOpen: true });
+    },
+    clearBrowserFocus: () => set({ browserFocusPending: false }),
+    setShortcutsOpen: (open: boolean) => set({ shortcutsOpen: open }),
+    toggleShortcuts: () => set((s) => ({ shortcutsOpen: !s.shortcutsOpen })),
     setDiffLayout: (layout: DiffLayout) => setPrefs({ diffLayout: layout }),
     setDiffCollapseUnchanged: (collapse: boolean) => setPrefs({ diffCollapseUnchanged: collapse }),
     toggleRecent: () => set((s) => ({ recentOpen: !s.recentOpen })),

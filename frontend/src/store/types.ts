@@ -54,13 +54,28 @@ export interface GitSlice {
   commit: (path: string) => Promise<void>;
 }
 
+export type DiffLayout = "split" | "unified";
+
 export interface UiSlice {
+  /** The bottom file-browser panel. Open state and height persist in localStorage. */
   browserOpen: boolean;
+  browserHeight: number;
+  /** The folder the browser shows; null means the open file's folder (or the vault root). */
+  browserFolder: string | null;
+  diffLayout: DiffLayout;
+  diffCollapseUnchanged: boolean;
   recentOpen: boolean;
   gitPanelOpen: boolean;
   /** Recently opened files, newest first, capped and persisted in localStorage. */
   recent: string[];
   setBrowserOpen: (open: boolean) => void;
+  toggleBrowser: () => void;
+  setBrowserHeight: (height: number) => void;
+  /** Opens the browser showing `folder` ("" is the vault root). */
+  openBrowserAt: (folder: string) => void;
+  setBrowserFolder: (folder: string) => void;
+  setDiffLayout: (layout: DiffLayout) => void;
+  setDiffCollapseUnchanged: (collapse: boolean) => void;
   toggleRecent: () => void;
   toggleGitPanel: () => void;
   addRecent: (path: string) => void;

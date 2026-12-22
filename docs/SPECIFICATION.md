@@ -168,6 +168,7 @@ const GitDiffMode = z.enum(["working", "staged"]);
 // REST-only extension; MCP vault_git_diff keeps GitDiffInput.
 const GitDiffQuery = GitDiffInput.extend({
   mode: GitDiffMode.default("working"), // working: ref→working tree; staged: ref→index
+  context: z.enum(["full"]).optional(), // full: the whole file as context (git diff --unified=1000000)
 });
 
 const GitDiffResult = z.object({
@@ -222,7 +223,7 @@ All routes mounted under `/api/vault`. All request bodies/query params validated
 | `PUT` | `/api/vault/file` | `ReplaceFileInput` (body) | `FileRecord` | `404` if path doesn't exist (replace targets an existing file only — use `POST` to create); `400` if the new content's frontmatter fails validation or targets a reserved file; `422` if frontmatter is unparseable. |
 | `PUT` | `/api/vault/file/raw` | `RawSaveInput` (body) | `RawSaveResult` | **Lenient human-editor save** (§5). Writes `content` as given, never rewrites `updated`, reports frontmatter problems as `frontmatterWarnings` instead of rejecting. `400` traversal/`.git`/non-`.md`/folder target; `403` reserved file; `404` missing file (creation stays `POST`); `409 STALE` (`{ currentMtimeMs }`) if `expectedMtimeMs` is given and the file's mtime differs. |
 | `GET` | `/api/vault/git/status` | `GitStatusInput` (query) | `GitStatusEntry[]` | Backed by `git status --porcelain=v1 -z --untracked-files=all` (§4.2); only non-clean files are listed. No credentials required. |
-| `GET` | `/api/vault/git/diff` | `GitDiffQuery` (query) | `GitDiffResult` | `mode=working` (default): `ref`→working tree; `mode=staged`: `ref`→index (`git diff --cached`). `ref` defaults to `HEAD`; it must not start with `-` and must resolve to a commit, else `400 INVALID_REF`. Diffing against a remote ref requires the SSH-mounted credentials (`ARCHITECTURE.md` §5.4). |
+| `GET` | `/api/vault/git/diff` | `GitDiffQuery` (query) | `GitDiffResult` | `mode=working` (default): `ref`→working tree; `mode=staged`: `ref`→index (`git diff --cached`). `context=full` returns every unchanged line as context, so a client can rebuild both whole sides (the UI's side-by-side viewer uses it); any other `context` value is `400`. `ref` defaults to `HEAD`; it must not start with `-` and must resolve to a commit, else `400 INVALID_REF`. Diffing against a remote ref requires the SSH-mounted credentials (`ARCHITECTURE.md` §5.4). |
 | `POST` | `/api/vault/git/stage` | `GitPathInput` (body) | `GitOpResult` | `git add -- <path>`. Idempotent. |
 | `POST` | `/api/vault/git/unstage` | `GitPathInput` (body) | `GitOpResult` | `git restore --staged -- <path>` (`git rm --cached` when HEAD doesn't exist yet). Keeps the working tree. Idempotent. |
 | `POST` | `/api/vault/git/discard` | `GitPathInput` (body) | `GitOpResult` | `git restore --worktree -- <path>`: drops **unstaged** changes only. `403` for reserved files. `409` for untracked or nothing to discard. |
@@ -298,7 +299,7 @@ The SPA owns these paths. The server serves `index.html` for them (§4, SPA fall
 |---|---|---|
 | `/view` | `path` (vault-relative `.md` file) | Rendered markdown, git badge, link to the editor |
 | `/editor` | `path` | Raw text editor with live preview, Ctrl+S save, unsaved-changes guard, STALE recovery |
-| `/diff` | `path`, `mode=working\|staged` | Unified diff against HEAD (`mode` picks working tree or index); only the modes the file's state allows are offered |
+| `/diff` | `path`, `mode=working\|staged` | Diff against HEAD, side by side (JetBrains-style) or unified (`mode` picks working tree or index); only the modes the file's state allows are offered. Fetched with `context=full` |
 
 Every page shows the file's git panel (stage, unstage, discard, commit). Commit is offered only for `staged` and `staged-new`, and discard only for `modified` and `modified-staged`. The UI rules are the same as the §4.2 operation rules. Untracked files never get a discard action. A warning is shown for `modified-staged`. The status badge is refreshed from each save and git response, and polled every 30 s while the tab is visible.
 
@@ -348,7 +349,7 @@ Implemented in `vault-file.service.ts`, called by both the REST routes and the M
 | `vault_git_status` | `GET /api/vault/git/status` | `GitStatusInput` | `GitStatusEntry[]` |
 | `vault_git_diff` | `GET /api/vault/git/diff` | `GitDiffInput` | `GitDiffResult` |
 
-**REST-only by design (2026-12-22, Phase 3c):** the git write routes (`stage`/`unstage`/`discard`/`commit`), the lenient `PUT /api/vault/file/raw`, the diff `mode` parameter and `GET /api/vault/file`'s `mtimeMs` are for the human UI and have no MCP tools. The agent surface stays the six tools above with unchanged inputs. Its outputs differ in one additive way: `vault_git_status` (and any `gitStatus`) can now report `staged-new` and `modified-staged` (§4.2). Agents write through the metadata-enforcing tools; committing stays a human decision.
+**REST-only by design (2026-12-22, Phase 3c):** the git write routes (`stage`/`unstage`/`discard`/`commit`), the lenient `PUT /api/vault/file/raw`, the diff `mode` and `context` parameters and `GET /api/vault/file`'s `mtimeMs` are for the human UI and have no MCP tools. The agent surface stays the six tools above with unchanged inputs. Its outputs differ in one additive way: `vault_git_status` (and any `gitStatus`) can now report `staged-new` and `modified-staged` (§4.2). Agents write through the metadata-enforcing tools; committing stays a human decision.
 
 MCP tool descriptions (the text an agent sees when deciding whether to call the tool) should state the metadata-enforcement behavior explicitly — e.g. `vault_create_file`'s description should say it validates tags against a controlled vocabulary and will reject unknown tags, so an agent doesn't need to trial-and-error discover this.
 

@@ -255,21 +255,28 @@ async function assertValidRef(vaultRoot: string, ref: string): Promise<void> {
   if (result.exitCode !== 0) throw new InvalidRefError(ref);
 }
 
+/** Context lines asked for by `fullContext`: more than any vault note holds, so the whole file comes back. */
+const FULL_CONTEXT_LINES = 1_000_000;
+
 /**
  * Diffs `path` against `ref` (default HEAD). mode "working" (default) is
  * ref→working tree; mode "staged" is ref→index (`git diff --cached`).
+ * With `fullContext`, every unchanged line comes back as context, so the
+ * caller can rebuild both whole sides from the one diff.
  */
 export async function getGitDiff(
   vaultRoot: string,
   path: string,
   ref?: string,
   mode?: GitDiffModeT,
+  options: { fullContext?: boolean } = {},
 ): Promise<GitDiffResultT> {
   const rel = resolveGitPath(vaultRoot, path, { allowRoot: true });
   const resolvedRef = ref ?? "HEAD";
   await assertValidRef(vaultRoot, resolvedRef);
   const args = ["diff", "--no-color", "--no-ext-diff"];
   if (mode === "staged") args.push("--cached");
+  if (options.fullContext) args.push(`--unified=${FULL_CONTEXT_LINES}`);
   args.push(resolvedRef, "--", rel === "" ? "." : rel);
   const diff = await runGit(vaultRoot, args, { readOnly: true });
   return mode === undefined ? { path, ref: resolvedRef, diff } : { path, ref: resolvedRef, diff, mode };

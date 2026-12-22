@@ -57,6 +57,37 @@ describe("git REST routes", () => {
     expect(readFileSync(join(vaultRoot, SAMPLE), "utf8")).toBe(original);
   });
 
+  describe("GET /diff context=full", () => {
+    const lines = Array.from({ length: 40 }, (_, i) => `line ${i + 1}`);
+    beforeEach(async () => {
+      write(SAMPLE, `${lines.join("\n")}\n`);
+      await post("stage", { path: SAMPLE });
+      await post("commit", { path: SAMPLE, message: "forty lines" });
+      write(SAMPLE, `${lines.map((l) => (l === "line 20" ? "line twenty" : l)).join("\n")}\n`);
+    });
+
+    it("returns the whole file as context", async () => {
+      const res = await request(app).get("/api/vault/git/diff").query({ path: SAMPLE, context: "full" });
+      expect(res.status).toBe(200);
+      expect(res.body.diff).toContain("@@ -1,40 +1,40 @@");
+      expect(res.body.diff).toContain(" line 1\n");
+      expect(res.body.diff).toContain(" line 40");
+      expect(res.body.diff).toContain("-line 20\n+line twenty");
+    });
+
+    it("keeps git's default three lines of context without it", async () => {
+      const res = await request(app).get("/api/vault/git/diff").query({ path: SAMPLE });
+      expect(res.status).toBe(200);
+      expect(res.body.diff).not.toContain(" line 1\n");
+      expect(res.body.diff).toContain(" line 17\n");
+    });
+
+    it("rejects any other context value", async () => {
+      const res = await request(app).get("/api/vault/git/diff").query({ path: SAMPLE, context: "5" });
+      expect(res.status).toBe(400);
+    });
+  });
+
   describe("409 state errors carry code, path and state", () => {
     it("commit with nothing staged → NOTHING_STAGED", async () => {
       const before = head();

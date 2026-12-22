@@ -11,10 +11,10 @@ import { DIFF_MODE_LABEL, diffModesFor } from "../lib/git-rules.js";
 import type { DiffMode } from "../lib/types.js";
 import { useAppStore } from "../store/index.js";
 
-// The diff's two sides, in the short form the header shows.
-const SIDES: Record<DiffMode, string> = {
-  working: "HEAD → working tree",
-  staged: "HEAD → index",
+// The diff's new side per mode; the old side is always HEAD.
+const NEW_SIDE: Record<DiffMode, string> = {
+  working: "Working tree",
+  staged: "Index (staged)",
 };
 
 type DiffResult = { key: string; diff: string } | { key: string; error: string };
@@ -45,7 +45,7 @@ export function DiffPage() {
     const key = `${path}|${mode}|${state}`;
     let active = true;
     api
-      .getDiff(path, mode)
+      .getDiff(path, mode, { full: true })
       .then((r) => {
         if (active) setResult({ key, diff: r.diff });
       })
@@ -66,7 +66,7 @@ export function DiffPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <DocHeader path={path} state={state} gitOpen={gitOpen} onToggleGit={toggleGitPanel} />
+      <DocHeader path={path} gitOpen={gitOpen} onToggleGit={toggleGitPanel} />
       {gitOpen && <GitPanel path={path} />}
 
       {state === undefined && <p className="px-4 py-3 text-sm text-gray-500">Checking git status…</p>}
@@ -101,13 +101,13 @@ export function DiffPage() {
         </div>
       )}
 
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
         {shown && "error" in shown && (
           <div className="px-6 py-4">
             <Notice tone="error">{shown.error}</Notice>
           </div>
         )}
-        {shown && "diff" in shown && mode && <DiffView diff={shown.diff} label={SIDES[mode]} />}
+        {shown && "diff" in shown && mode && <DiffView diff={shown.diff} leftLabel="HEAD" rightLabel={NEW_SIDE[mode]} />}
         {!shown && mode && <p className="px-6 py-4 text-sm text-gray-500">Loading diff…</p>}
       </div>
     </div>

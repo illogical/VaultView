@@ -6,7 +6,8 @@ import { createFileSlice } from "./file-slice.js";
 import { createGitSlice } from "./git-slice.js";
 import { createUiSlice } from "./ui-slice.js";
 
-export type { AppState } from "./types.js";
+export type { AppState, DiffLayout } from "./types.js";
+export { BROWSER_MIN_HEIGHT } from "./ui-slice.js";
 
 export const useAppStore = create<AppState>()((...args) => ({
   ...createFileSlice(...args),

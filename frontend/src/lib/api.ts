@@ -66,8 +66,10 @@ export const api = {
     return entries.find((entry) => entry.path === path)?.status ?? "clean";
   },
 
-  getDiff(path: string, mode: DiffMode): Promise<GitDiffResult> {
-    return request<GitDiffResult>(`/api/vault/git/diff?${query({ path, mode })}`);
+  /** `full` asks for the whole file as context (context=full), which the side-by-side viewer needs. */
+  getDiff(path: string, mode: DiffMode, options: { full?: boolean } = {}): Promise<GitDiffResult> {
+    const params = options.full ? { path, mode, context: "full" } : { path, mode };
+    return request<GitDiffResult>(`/api/vault/git/diff?${query(params)}`);
   },
 
   saveRaw(input: { path: string; content: string; expectedMtimeMs?: number }): Promise<RawSaveResult> {

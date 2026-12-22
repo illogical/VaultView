@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { NavLink, Outlet, useBlocker, useNavigate, useSearchParams } from "react-router-dom";
-import { FileBrowserDrawer } from "../doc/FileBrowserDrawer.js";
+import { NavLink, Outlet, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { FileBrowserPanel } from "../doc/FileBrowserPanel.js";
+import { BottomBar } from "./BottomBar.js";
 import { RecentFilesSidebar } from "../doc/RecentFilesSidebar.js";
 import { selectIsDirty, useAppStore } from "../../store/index.js";
 
@@ -8,20 +9,22 @@ const TAB = "rounded px-3 py-1 text-sm";
 
 /**
  * The frame around every page: the top nav (View · Editor · Diff), the
- * recent-files sidebar, the slide-out browser, and the page outlet. It also
+ * recent-files sidebar, the page outlet, and at the bottom the resizable file
+ * browser panel over the bottom bar (DevPlanner's layout). It also
  * owns the unsaved-changes guard, so leaving the editor with edits asks first
  * from any route.
  */
 export function AppShell() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const path = params.get("path");
   const search = path ? `?path=${encodeURIComponent(path)}` : "";
 
   const dirty = useAppStore(selectIsDirty);
   const revertDraft = useAppStore((s) => s.revertDraft);
   const browserOpen = useAppStore((s) => s.browserOpen);
-  const setBrowserOpen = useAppStore((s) => s.setBrowserOpen);
+  const toggleBrowser = useAppStore((s) => s.toggleBrowser);
   const recentOpen = useAppStore((s) => s.recentOpen);
   const toggleRecent = useAppStore((s) => s.toggleRecent);
 
@@ -77,10 +80,11 @@ export function AppShell() {
           </button>
           <button
             type="button"
-            onClick={() => setBrowserOpen(true)}
+            onClick={toggleBrowser}
+            aria-pressed={browserOpen}
             className="rounded bg-gray-850 px-3 py-1 text-sm hover:bg-gray-750"
           >
-            Browse
+            {browserOpen ? "Hide files" : "Files"}
           </button>
         </div>
       </header>
@@ -92,15 +96,15 @@ export function AppShell() {
         </main>
       </div>
 
-      {browserOpen && (
-        <FileBrowserDrawer
-          onClose={() => setBrowserOpen(false)}
-          onOpenFile={(filePath) => {
-            setBrowserOpen(false);
-            navigate(`/view?path=${encodeURIComponent(filePath)}`);
-          }}
-        />
-      )}
+      {/* Picking a file keeps the current page type (view, editor or diff) and leaves the panel open. */}
+      <FileBrowserPanel
+        currentPath={path}
+        onOpenFile={(filePath) => {
+          const page = pathname === "/editor" || pathname === "/diff" ? pathname : "/view";
+          navigate(`${page}?path=${encodeURIComponent(filePath)}`);
+        }}
+      />
+      <BottomBar path={path} />
     </div>
   );
 }

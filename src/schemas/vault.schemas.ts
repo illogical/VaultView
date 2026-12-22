@@ -107,8 +107,11 @@ export const GitDiffMode = z.enum(["working", "staged"]);
 
 // REST-only extension of GitDiffInput (the MCP vault_git_diff schema stays
 // GitDiffInput): mode=staged diffs HEAD→index instead of HEAD→working tree.
+// context=full returns the whole file as context, so the UI can rebuild both
+// sides for its side-by-side viewer from one unified diff.
 export const GitDiffQuery = GitDiffInput.extend({
   mode: GitDiffMode.default("working"),
+  context: z.enum(["full"]).optional(),
 });
 
 export const GitDiffResult = z.object({

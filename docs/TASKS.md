@@ -69,6 +69,16 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 - [x] Frontend tests: `frontend/src/__tests__/` (55 tests: state rules, markdown helpers, store with a fake server, panel markup), run by `bun run test` and `test:node`
 - [x] Docker verification against a scratch copy of the vault (36 end-to-end API checks; screenshots of view, editor and diff). Built from the same Dockerfile as production. The real vault was only read.
 
+## Phase 3e — UI polish (bottom browser, diff viewer, typography, Shiki)
+
+Plan: `docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md`.
+
+- [x] File browser as a resizable bottom panel over a bottom bar (breadcrumb, chevron, git state, Diff link). Open state and height persist. Files are listed in multiple columns as date plus title (`lib/vault-filename.ts`) (2026-12-22)
+- [x] `GET /api/vault/git/diff?context=full` (REST only) and a JetBrains-style diff viewer: side by side or unified, word-level highlights, folded unchanged runs, F7 / Shift+F7 (`lib/diff-model.ts`, `components/doc/DiffView.tsx`)
+- [x] Markdown preview typography on VS Code's scale (heading sizes and weights, lists, task lists, tables), centered column
+- [x] Code blocks with Shiki (Dark+, lazy grammars for the 22 languages in DESIGN.md §3), with a language label and Copy button. highlight.js removed
+- [x] Tests: diff model, filename parser, highlighter and rendering, `context=full` route (296 tests pass). Checked in Chromium against a scratch vault: view, code blocks, bottom panel drag/persist, diff in both layouts
+
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK
@@ -86,7 +96,7 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 - [x] Production server serves the built frontend as a SPA from the same Express app (`FRONTEND_DIST`; unknown `/api/*` stays JSON 404)
 - [x] Health endpoint (vault reachable, `git` usable; 503 `degraded` otherwise) for the container healthcheck
 - [x] Tailnet policy file updated (`grants`, `autoApprovers.services`) and returned to Matt to apply
-- [ ] Manual verification: open `https://vault.<tailnet>.ts.net/view?path=…` from another tailnet device
+- [x] Manual verification: open `https://vault.<tailnet>.ts.net/view?path=…` from another tailnet device
 - [ ] Survive reboots: enable Docker Desktop "Start when you sign in" and Tailscale "Run unattended" on tiny-tower (see README "Deploying")
 - [ ] Follow-up: point DevPlanner `ARTIFACT_BASE_URL` and the agent/Scribe links at the new host
 

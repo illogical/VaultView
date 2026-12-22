@@ -8,7 +8,7 @@ VaultView exists so that both humans and LLM agents can create and update vault 
 
 ## What it does (MVP)
 
-- Browse the AgentVault folder tree (a slide-out browser) and preview any markdown file (rendered), with per-file git status (clean/modified/staged/staged-new/modified-staged/untracked) and a diff view (HEAD → working tree, or HEAD → staged).
+- Browse the AgentVault folder tree in a resizable bottom panel that spans the full window width, and preview any markdown file. The preview has a VS Code–style heading scale and code blocks highlighted by Shiki in VS Code's Dark+ theme (C#, TypeScript/TSX, JavaScript/JSX, Bash, PowerShell, Python, HTML, CSS and more). Each file shows its git status (clean/modified/staged/staged-new/modified-staged/untracked), and a JetBrains-style diff view, side by side or unified, compares HEAD with the working tree or with the staged version.
 - Create a new markdown file, or fully replace an existing one, via REST API — the server enforces AgentVault's existing frontmatter/metadata standard.
 - Do the same operations via an **MCP server**, so agents can act on the vault as native tool calls instead of raw HTTP.
 - Edit files in the browser, using raw markdown with a live preview (`/editor`). Ctrl+S saves, and leaving with unsaved edits asks first. Saves are lenient: they warn about non-compliant frontmatter instead of blocking. If the file changed on disk since you opened it (for example in Obsidian), you can reload it or overwrite it.
@@ -24,6 +24,7 @@ Done:
 - 3b: the Bun runtime.
 - 3c: the editor and git write backend. Git calls are non-blocking. Single-file stage/unstage/discard/commit is serialized per vault. There is a staged diff, and a lenient raw save with mtime conflict detection.
 - 3d: the viewer, editor, and diff UI, ported in pattern from DevPlanner's Doc Manager. Routes `/view`, `/editor`, and `/diff`, a Zustand store, the git panel, the diff mode switcher, and recent files. Plan and design: [docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md](docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md) §B.
+- 3e: UI polish. The file browser moved to a bottom panel, the diff became a side-by-side viewer in JetBrains style, the markdown preview got real typography, and code blocks are highlighted by Shiki. Plan: [docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md](docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md).
 - 4: Docker.
 - 5: the standalone Tailscale Service. The production container is up; the remaining manual checks (reaching it from another device, reboot survival) are listed under Phase 5 in [docs/TASKS.md](docs/TASKS.md).
 

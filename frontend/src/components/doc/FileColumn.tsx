@@ -1,4 +1,5 @@
 import type { TreeNode } from "../../lib/types.js";
+import { parseVaultFilename } from "../../lib/vault-filename.js";
 import { GitStatusDot } from "./GitStatusDot.js";
 
 interface Props {
@@ -7,26 +8,38 @@ interface Props {
   onSelect: (file: TreeNode) => void;
 }
 
+/**
+ * The files of the open folder, laid out in as many columns as the bottom
+ * panel's width allows. Each row shows the date stamp, then the title from the
+ * filename (`parseVaultFilename`); the full name is in the tooltip.
+ */
 export function FileColumn({ files, selectedPath, onSelect }: Props) {
   return (
-    <div className="w-64 shrink-0 overflow-y-auto border-r border-gray-750">
+    <div className="min-w-0 flex-1 overflow-y-auto">
       <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Files</div>
-      <ul>
-        {files.map((file) => (
-          <li key={file.path}>
-            <button
-              type="button"
-              onClick={() => onSelect(file)}
-              className={`flex w-full items-center gap-2 truncate px-3 py-1.5 text-left text-sm hover:bg-gray-850 ${
-                selectedPath === file.path ? "bg-gray-850 text-link" : ""
-              }`}
-            >
-              <GitStatusDot status={file.gitStatus ?? "clean"} />
-              <span className="truncate">{file.name}</span>
-            </button>
-          </li>
-        ))}
-        {files.length === 0 && <li className="px-3 py-1.5 text-sm text-gray-600">No files</li>}
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(24rem,1fr))] gap-x-2 px-1 pb-2">
+        {files.map((file) => {
+          const { title, stamp } = parseVaultFilename(file.name);
+          const selected = selectedPath === file.path;
+          return (
+            <li key={file.path} className="min-w-0">
+              <button
+                type="button"
+                onClick={() => onSelect(file)}
+                title={file.name}
+                aria-current={selected ? "page" : undefined}
+                className={`flex w-full min-w-0 items-center gap-2 rounded border-l-2 px-2 py-1 text-left text-sm hover:bg-gray-850 ${
+                  selected ? "border-link bg-gray-850 text-link" : "border-transparent text-gray-300"
+                }`}
+              >
+                <GitStatusDot status={file.gitStatus ?? "clean"} />
+                {stamp && <span className="shrink-0 font-mono text-xs text-gray-500">{stamp}</span>}
+                <span className="truncate">{title}</span>
+              </button>
+            </li>
+          );
+        })}
+        {files.length === 0 && <li className="px-2 py-1 text-sm text-gray-600">No files</li>}
       </ul>
     </div>
   );

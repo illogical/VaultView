@@ -31,8 +31,8 @@ vaultGitRouter.get("/diff", async (req, res) => {
   const parsed = GitDiffQuery.safeParse(req.query);
   if (!parsed.success) return invalid(res, "query", parsed.error.issues);
   try {
-    const { path, ref, mode } = parsed.data;
-    res.json(await getGitDiff(config.vaultRoot, path, ref, mode));
+    const { path, ref, mode, context } = parsed.data;
+    res.json(await getGitDiff(config.vaultRoot, path, ref, mode, { fullContext: context === "full" }));
   } catch (err) {
     if (!sendKnownError(res, err)) throw err;
   }

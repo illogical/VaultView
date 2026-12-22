@@ -17,7 +17,6 @@ export function ViewPage() {
   const file = useAppStore((s) => s.file);
   const loadState = useAppStore((s) => s.loadState);
   const loadError = useAppStore((s) => s.loadError);
-  const state = useAppStore((s) => (path ? s.statusByPath[path] : undefined));
   const gitOpen = useAppStore((s) => s.gitPanelOpen);
   const toggleGitPanel = useAppStore((s) => s.toggleGitPanel);
 
@@ -32,7 +31,7 @@ export function ViewPage() {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <DocHeader path={path} state={state} gitOpen={gitOpen} onToggleGit={toggleGitPanel}>
+      <DocHeader path={path} gitOpen={gitOpen} onToggleGit={toggleGitPanel}>
         <Link
           to={`/editor?path=${encodeURIComponent(path)}`}
           className="rounded border border-link/30 bg-link/10 px-2.5 py-1 text-xs text-link hover:bg-link/20"

@@ -224,12 +224,29 @@ const STATUS_ARGS = ["status", "--porcelain=v1", "-z", "--untracked-files=all"];
  * status collapses them to `folder/`).
  */
 export async function getGitStatus(vaultRoot: string, path?: string): Promise<GitStatusEntryT[]> {
-  const args = [...STATUS_ARGS];
-  if (path) {
-    const rel = resolveGitPath(vaultRoot, path, { allowRoot: true });
-    if (rel !== "") args.push("--", rel);
+  const rel = path ? resolveGitPath(vaultRoot, path, { allowRoot: true }) : "";
+  if (rel !== "") {
+    return parsePorcelainZ(await runGit(vaultRoot, [...STATUS_ARGS, "--", rel], { readOnly: true }));
   }
-  return parsePorcelainZ(await runGit(vaultRoot, args, { readOnly: true }));
+  return wholeVaultStatus(vaultRoot);
+}
+
+/**
+ * Whole-vault status calls that overlap share one git process: in Docker one
+ * scan takes ~1.5 s, and the tree, git panel and MCP can ask at once. The
+ * promise is dropped as soon as it settles, so a later call always runs git
+ * again (no TTL, never stale).
+ */
+const inFlightStatus = new Map<string, Promise<GitStatusEntryT[]>>();
+
+function wholeVaultStatus(vaultRoot: string): Promise<GitStatusEntryT[]> {
+  const pending = inFlightStatus.get(vaultRoot);
+  if (pending) return pending;
+  const run = runGit(vaultRoot, STATUS_ARGS, { readOnly: true })
+    .then(parsePorcelainZ)
+    .finally(() => inFlightStatus.delete(vaultRoot));
+  inFlightStatus.set(vaultRoot, run);
+  return run;
 }
 
 /** State of one file (already normalized by resolveGitPath); "clean" when git reports nothing. */

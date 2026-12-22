@@ -217,7 +217,7 @@ All routes mounted under `/api/vault`. All request bodies/query params validated
 
 | Method | Path | Input | Output | Notes |
 |---|---|---|---|---|
-| `GET` | `/api/vault/tree` | `ListTreeInput` (query) | folder/file tree, each file annotated with git status | Read-only, no auth needed for status. |
+| `GET` | `/api/vault/tree` | `ListTreeQuery` (query): `ListTreeInput` plus optional `gitStatus=true\|false` | folder/file tree; each file annotated with git status unless `gitStatus=false` | Read-only, no auth needed for status. Hidden entries (names starting with `.`) are left out; they still open by path through `GET /file`. `gitStatus=false` skips the whole-vault status scan (~1.5 s in Docker): the browser shows the tree at once and adds dots from `GET /git/status`. |
 | `GET` | `/api/vault/file` | `ReadFileInput` (query) | `FileRecord` + `mtimeMs` + `content` | `404` if not found; `400` on path traversal (`..` segments, absolute paths escaping vault root) or a `.git` path. `mtimeMs` (integer ms) is what the editor sends back as `expectedMtimeMs`. `content` is the raw file text (frontmatter included, CRLF kept), which the editor edits and sends back as `content`. The mtime is read before the text, so a write during the read makes the next save return `409 STALE` rather than overwrite it. |
 | `POST` | `/api/vault/file` | `CreateFileInput` (body) | `FileRecord` (the written file) | `409` if the derived/overridden path already exists; `400` if `pathOverride` targets a reserved file or escapes the vault root; enforces §5's algorithm. |
 | `PUT` | `/api/vault/file` | `ReplaceFileInput` (body) | `FileRecord` | `404` if path doesn't exist (replace targets an existing file only — use `POST` to create); `400` if the new content's frontmatter fails validation or targets a reserved file; `422` if frontmatter is unparseable. |
@@ -342,7 +342,7 @@ Implemented in `vault-file.service.ts`, called by both the REST routes and the M
 
 | Tool | Mirrors | Input schema | Output schema |
 |---|---|---|---|
-| `vault_tree` | `GET /api/vault/tree` | `ListTreeInput` | tree structure |
+| `vault_tree` | `GET /api/vault/tree` | `ListTreeInput` | tree structure, hidden (`.`) entries included, no git status (agents need `.agents/skills`; the REST route hides them for the browser) |
 | `vault_read_file` | `GET /api/vault/file` | `ReadFileInput` | `FileRecord` |
 | `vault_create_file` | `POST /api/vault/file` | `CreateFileInput` | `FileRecord` |
 | `vault_replace_file` | `PUT /api/vault/file` | `ReplaceFileInput` | `FileRecord` |

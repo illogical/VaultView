@@ -9,7 +9,7 @@ interface Props {
 
 export function FolderColumn({ folders, onOpen, onUp }: Props) {
   return (
-    <div className="w-56 shrink-0 overflow-y-auto border-r border-gray-750">
+    <div className="w-56 shrink-0 overflow-y-auto border-r border-line">
       <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Folders</div>
       <ul>
         {onUp && (

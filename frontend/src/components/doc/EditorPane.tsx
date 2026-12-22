@@ -31,7 +31,7 @@ export function EditorPane({ value, onChange, className }: EditorPaneProps) {
       autoComplete="off"
       autoCorrect="off"
       autoCapitalize="off"
-      className={`min-h-0 w-full resize-none overflow-y-auto border-r border-gray-750 bg-[#0f1620] p-4 font-mono text-sm leading-relaxed text-gray-300 outline-none ${className ?? ""}`}
+      className={`min-h-0 w-full resize-none overflow-y-auto border-r border-line bg-bg-editor p-4 font-mono text-sm leading-relaxed text-gray-200 outline-none ${className ?? ""}`}
     />
   );
 }

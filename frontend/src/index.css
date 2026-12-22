@@ -1,38 +1,72 @@
 @import "tailwindcss";
 
+/* Cobalt2-inspired palette, measured from VS Code (DESIGN.md §1,
+   docs/features/2026-12-22-cobalt2-color-theme.md). */
 @theme {
-  --color-bg-app: #030712;
-  --color-bg-base: #0d1117;
-  --color-gray-850: #1a2234;
-  --color-gray-750: #283141;
-  --color-text-prose: #d4d4d4;
-  --color-link: #4fc1ff;
-  --color-link-hover: #7dd3fc;
-  --color-heading-h1: #9cdcfe;
-  --color-heading-h2: #dcdcaa;
-  --color-heading-h3: #c586c0;
-  --color-code-inline-text: #ce9178;
-  --color-blockquote-border: #416e47;
+  --color-bg-app: #15232d; /* chrome: sidebars, bottom panel, bottom bar */
+  --color-bg-editor: #193549; /* the document area */
+  --color-bg-titlebar: #122738; /* top header */
+  --color-bg-base: #122738; /* code blocks, diff */
+  --color-select: #0d3a58; /* selected row / active tab */
+  --color-line: #1e3d52; /* borders between areas */
+  --color-accent: #ffc600;
 
-  /* Diff viewer, after JetBrains' Darcula diff colors (DESIGN.md §1): deleted is gray, not red. */
+  /* Tailwind's gray ramp, re-tinted navy so every gray-* utility follows the theme. */
+  --color-gray-100: #f4f9ff;
+  --color-gray-200: #e1efff;
+  --color-gray-300: #c3d3e3;
+  --color-gray-400: #aaaaaa;
+  --color-gray-500: #8a9cad;
+  --color-gray-600: #687c8f;
+  --color-gray-700: #2d5a7b;
+  --color-gray-750: #28597c;
+  --color-gray-800: #1f4662;
+  --color-gray-850: #1f4662;
+  --color-gray-900: #122738;
+
+  --color-text-prose: #e1efff;
+  --color-link: #9effff;
+  --color-link-hover: #e1ffff;
+  --color-heading-h1: #ffc600;
+  --color-heading-h2: #ff9d00;
+  --color-heading-h3: #fb94ff;
+  --color-code-inline-text: #a5ff90;
+  --color-blockquote-border: #0088ff;
+
+  /* Diff viewer, after JetBrains' Darcula diff colors (DESIGN.md §1): deleted is gray, not red.
+     Modified is lighter than Darcula's so it stands out from the navy background. */
   --color-diff-added: #294436;
   --color-diff-added-word: #3d6b4f;
   --color-diff-added-mark: #5a9e6f;
   --color-diff-deleted: #3e4041;
   --color-diff-deleted-word: #5f6262;
   --color-diff-deleted-mark: #8a8e90;
-  --color-diff-modified: #2b3d54;
-  --color-diff-modified-word: #3f5f86;
-  --color-diff-modified-mark: #5b8ac4;
+  --color-diff-modified: #274d72;
+  --color-diff-modified-word: #3a6fa3;
+  --color-diff-modified-mark: #5b9ae0;
   --color-diff-line-number: #606671;
 
   --font-mono: "Fira Code", "Cascadia Code", "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+
+:root {
+  color-scheme: dark;
 }
 
 body {
   background-color: var(--color-bg-app);
   color: var(--color-text-prose);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+
+/* Thin navy scrollbars, as in VS Code, instead of the system's. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #2d5a7b transparent;
+}
+
+::selection {
+  background: #0050a4;
 }
 
 /* ─── Markdown preview ───────────────────────────────────────────────────────
@@ -87,15 +121,15 @@ body {
 }
 .markdown-preview h4 {
   font-size: 1.05em;
-  color: #e2e8f0;
+  color: var(--color-gray-200);
 }
 .markdown-preview h5 {
   font-size: 0.95em;
-  color: #e2e8f0;
+  color: var(--color-gray-200);
 }
 .markdown-preview h6 {
   font-size: 0.9em;
-  color: #9ca3af;
+  color: var(--color-gray-400);
 }
 
 .markdown-preview ul,
@@ -123,7 +157,7 @@ body {
   margin-bottom: 0;
 }
 .markdown-preview li::marker {
-  color: #8b95a5;
+  color: var(--color-gray-500);
 }
 /* GFM task lists: the checkbox replaces the bullet. */
 .markdown-preview li:has(> input[type="checkbox"]),
@@ -139,18 +173,18 @@ body {
 
 .markdown-preview strong {
   font-weight: 600;
-  color: #e8edf3;
+  color: #ffffff;
 }
 .markdown-preview em {
   font-style: italic;
 }
 .markdown-preview del {
-  color: #8b95a5;
+  color: var(--color-gray-500);
 }
 .markdown-preview a {
   color: var(--color-link);
   text-decoration: underline;
-  text-decoration-color: rgba(79, 193, 255, 0.4);
+  text-decoration-color: rgba(158, 255, 255, 0.4);
   text-underline-offset: 2px;
 }
 .markdown-preview a:hover {
@@ -160,7 +194,7 @@ body {
 .markdown-preview blockquote {
   border-left: 3px solid var(--color-blockquote-border);
   padding: 0.1em 0 0.1em 1em;
-  color: #a3a3a3;
+  color: var(--color-gray-400);
 }
 .markdown-preview blockquote > :last-child {
   margin-bottom: 0;
@@ -226,20 +260,20 @@ body {
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   background: rgba(255, 255, 255, 0.025);
   font-size: 0.75rem;
-  color: #8b95a5;
+  color: var(--color-gray-500);
 }
 .markdown-preview .code-copy {
   padding: 0.15em 0.6em;
   border-radius: 4px;
-  color: #8b95a5;
+  color: var(--color-gray-500);
   cursor: pointer;
 }
 .markdown-preview .code-copy:hover {
   background: rgba(255, 255, 255, 0.08);
-  color: #e2e8f0;
+  color: var(--color-gray-200);
 }
 .markdown-preview .code-copy[data-copied] {
-  color: #6ee7b7;
+  color: var(--color-code-inline-text);
 }
 .markdown-preview .code-block pre {
   margin: 0;

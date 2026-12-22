@@ -58,8 +58,8 @@ describe("renderMarkdown code blocks", () => {
     const highlighter = await loadHighlighter(["csharp", "tsx"]);
     const html = renderMarkdown("```cs\npublic class A { }\n```\n\n```tsx\nconst x = <App id={1} />;\n```\n", highlighter);
     expect(html).not.toContain("shiki-plain");
-    // Dark+ keyword blue, and #1E1E1E swapped for the page's #0d1117.
+    // Dark+ keyword blue, and #1E1E1E swapped for the code background #122738.
     expect(html.toLowerCase()).toContain("color:#569cd6");
-    expect(html.toLowerCase()).toContain("background-color:#0d1117");
+    expect(html.toLowerCase()).toContain("background-color:#122738");
   });
 });

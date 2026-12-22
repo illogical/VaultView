@@ -81,7 +81,7 @@ export function FileBrowserPanel({ currentPath, onOpenFile }: FileBrowserPanelPr
       aria-hidden={!open}
       inert={!open}
       style={{ height: open ? height : 0 }}
-      className={`relative shrink-0 overflow-hidden border-gray-750 bg-bg-app ${open ? "border-t" : ""} ${
+      className={`relative shrink-0 overflow-hidden border-line bg-bg-app ${open ? "border-t" : ""} ${
         dragHeight === null ? "transition-[height] duration-200 ease-in-out" : ""
       }`}
     >
@@ -95,10 +95,10 @@ export function FileBrowserPanel({ currentPath, onOpenFile }: FileBrowserPanelPr
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
         onDoubleClick={() => setOpen(false)}
-        className="absolute inset-x-0 top-0 z-10 h-1.5 cursor-row-resize hover:bg-link/40 active:bg-link/60"
+        className="absolute inset-x-0 top-0 z-10 h-1.5 cursor-row-resize hover:bg-accent/40 active:bg-accent/60"
       />
       <div className="flex h-full flex-col" style={{ height }}>
-        <div className="flex items-center justify-between border-b border-gray-750 px-4 py-1.5">
+        <div className="flex items-center justify-between border-b border-line px-4 py-1.5">
           <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Vault files</span>
           <div className="flex items-center gap-1">
             <button

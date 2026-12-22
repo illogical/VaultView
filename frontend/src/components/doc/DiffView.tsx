@@ -69,12 +69,12 @@ function FoldBar({ count, onExpand, colSpan }: { count: number; onExpand?: () =>
     <button
       type="button"
       onClick={onExpand}
-      className={`${colSpan} border-y border-gray-750/60 bg-gray-850/50 py-0.5 text-center font-sans text-xs text-gray-500 hover:bg-gray-850 hover:text-gray-300`}
+      className={`${colSpan} border-y border-line/60 bg-gray-850/50 py-0.5 text-center font-sans text-xs text-gray-500 hover:bg-gray-850 hover:text-gray-300`}
     >
       {body}
     </button>
   ) : (
-    <div className={`${colSpan} border-y border-gray-750/60 bg-gray-850/50 py-0.5 text-center font-sans text-xs text-gray-500`}>
+    <div className={`${colSpan} border-y border-line/60 bg-gray-850/50 py-0.5 text-center font-sans text-xs text-gray-500`}>
       {body}
     </div>
   );
@@ -204,7 +204,7 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex flex-wrap items-center gap-3 border-b border-gray-750 px-4 py-1.5 text-xs text-gray-400">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-1.5 text-xs text-gray-400">
         <span>
           {model.blockCount === 0 ? "No differences" : `${model.blockCount} ${model.blockCount === 1 ? "difference" : "differences"}`}
         </span>
@@ -239,7 +239,7 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
           />
           Collapse unchanged
         </label>
-        <div className="ml-auto flex overflow-hidden rounded border border-gray-750" role="group" aria-label="Diff layout">
+        <div className="ml-auto flex overflow-hidden rounded border border-line" role="group" aria-label="Diff layout">
           {segmentButton("split", "Side-by-side")}
           {segmentButton("unified", "Unified")}
         </div>
@@ -248,9 +248,9 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
       <div ref={scrollRef} className="min-h-0 flex-1 overflow-auto bg-bg-base font-mono text-[13px] leading-[1.6]">
         {layout === "split" ? (
           <>
-            <div className={`${SPLIT_GRID} sticky top-0 z-10 border-b border-gray-750 bg-bg-app font-sans text-xs text-gray-400`}>
+            <div className={`${SPLIT_GRID} sticky top-0 z-10 border-b border-line bg-bg-app font-sans text-xs text-gray-400`}>
               <span className="col-span-2 px-3 py-1.5">{leftLabel}</span>
-              <span className="border-x border-gray-750" />
+              <span className="border-x border-line" />
               <span className="col-span-2 px-3 py-1.5">{rightLabel}</span>
             </div>
             <div className={SPLIT_GRID}>
@@ -262,7 +262,7 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
                   const row = entry.item;
                   if (row.kind === "gap") return <FoldBar key={`g${entry.index}`} count={row.count} colSpan="col-span-5" />;
                   const first = isFirstOfBlock(model.rows, entry.index);
-                  const band = row.kind === "equal" ? "border-x border-gray-750/70" : `${MARK_BG[row.kind]} opacity-60`;
+                  const band = row.kind === "equal" ? "border-x border-line/70" : `${MARK_BG[row.kind]} opacity-60`;
                   // The anchor sits on a real cell: a display:contents wrapper has no box to scroll to.
                   return (
                     <div key={entry.index} className="contents">

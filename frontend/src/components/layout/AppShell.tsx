@@ -56,16 +56,16 @@ export function AppShell() {
 
   return (
     <div className="flex h-screen flex-col">
-      <header className="flex flex-wrap items-center gap-3 border-b border-gray-750 px-4 py-2">
-        <span className="text-lg font-semibold text-heading-h1">VaultView</span>
+      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-bg-titlebar px-4 py-2">
+        <span className="text-lg font-semibold text-accent">VaultView</span>
         <nav aria-label="Document views" className="flex items-center gap-1">
-          <NavLink to={`/view${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-gray-850 text-link" : "text-gray-400 hover:text-gray-200"}`}>
+          <NavLink to={`/view${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
             View
           </NavLink>
-          <NavLink to={`/editor${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-gray-850 text-link" : "text-gray-400 hover:text-gray-200"}`}>
+          <NavLink to={`/editor${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
             Editor
           </NavLink>
-          <NavLink to={`/diff${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-gray-850 text-link" : "text-gray-400 hover:text-gray-200"}`}>
+          <NavLink to={`/diff${search}`} className={({ isActive }) => `${TAB} ${isActive ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}>
             Diff
           </NavLink>
         </nav>
@@ -91,7 +91,7 @@ export function AppShell() {
 
       <div className="flex min-h-0 flex-1">
         {recentOpen && <RecentFilesSidebar />}
-        <main className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <main className="flex min-w-0 flex-1 flex-col overflow-hidden bg-bg-editor">
           <Outlet />
         </main>
       </div>

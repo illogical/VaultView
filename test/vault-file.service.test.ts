@@ -1,3 +1,5 @@
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createTestVault, destroyTestVault } from "./setup/create-test-vault.js";
 import {
@@ -30,6 +32,15 @@ describe("vault-file.service", () => {
     expect(names).toContain("00-Inbox");
     expect(names).toContain("20-Knowledge");
     expect(names).toContain("index.md");
+  });
+
+  it("lists dot-entries by default and skips them with includeHidden: false", () => {
+    mkdirSync(join(vaultRoot, ".agents"), { recursive: true });
+    writeFileSync(join(vaultRoot, ".agents", "SKILL.md"), "x\n", "utf8");
+    expect(listTree(vaultRoot).map((n) => n.name)).toContain(".agents");
+    const visible = listTree(vaultRoot, undefined, { includeHidden: false }).map((n) => n.name);
+    expect(visible).not.toContain(".agents");
+    expect(visible).toContain("00-Inbox");
   });
 
   it("reads a file's frontmatter and body", () => {

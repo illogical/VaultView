@@ -52,8 +52,18 @@ function query(params: Record<string, string>): string {
 }
 
 export const api = {
-  getTree(subPath?: string): Promise<TreeNode[]> {
-    return request<TreeNode[]>(`/api/vault/tree${subPath ? `?${query({ path: subPath })}` : ""}`);
+  /** `gitStatus: false` skips the server's status scan; get the dots from getAllStatuses(). */
+  getTree(subPath?: string, options: { gitStatus?: boolean; signal?: AbortSignal } = {}): Promise<TreeNode[]> {
+    const params: Record<string, string> = {};
+    if (subPath) params["path"] = subPath;
+    if (options.gitStatus === false) params["gitStatus"] = "false";
+    const qs = query(params);
+    return request<TreeNode[]>(`/api/vault/tree${qs ? `?${qs}` : ""}`, options.signal ? { signal: options.signal } : undefined);
+  },
+
+  /** Every non-clean file in the vault; a path not listed is clean. */
+  getAllStatuses(options: { signal?: AbortSignal } = {}): Promise<GitStatusEntry[]> {
+    return request<GitStatusEntry[]>("/api/vault/git/status", options.signal ? { signal: options.signal } : undefined);
   },
 
   getFile(path: string): Promise<VaultFile> {

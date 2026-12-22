@@ -100,7 +100,8 @@ On replace, it accepts full file content (per the full-replace-only decision) an
 
 `vault-git.service.ts` shells to the local `git` CLI via async `child_process.spawn` (never a synchronous call, which blocks the event loop; a test scans `/src` for one), following DevPlanner's proven pattern (`git status --porcelain=v1 -z --untracked-files=all` for status; `git diff` for the compare view; `git add`/`restore`/`commit --only` for single-file writes, serialized per vault). Implemented fresh for this project, not copied from DevPlanner's source. Contracts and state model: `SPECIFICATION.md` §4.1–§4.3.
 
-- **Status** needs no credentials.
+- **Status** needs no credentials. Overlapping whole-vault status calls share one git process (no cache: the next call runs git again).
+- **Status in Docker on Windows.** A Windows-written index stores inode/uid/dev as 0, so inside the container every tracked file looked stat-dirty and was re-read on each read-only status (2.7 s for 468 files). The entrypoint sets `core.checkStat=minimal` and `core.trustctime=false` (container-only global config), which brings it to ~1.5 s; the rest is `lstat` over the bind mount (~2.3 ms per file). `preloadIndex`, `untrackedCache` and `feature.manyFiles` don't help here. Measurements: `docs/features/2026-12-22-fast-tree-and-hidden-entries.md`.
 - **Diff/compare against a remote ref, fetch, or pull** needs git credentials. In Docker, mount the host's SSH agent socket and/or `~/.ssh` read-only, and run `git config --global --add safe.directory <mounted-repo-path>` in the container entrypoint before any git command executes (bind-mounted repos owned by a different UID than the container user otherwise fail git's ownership check).
 
 ### 5.5 API surface (finalize in `SPECIFICATION.md`)

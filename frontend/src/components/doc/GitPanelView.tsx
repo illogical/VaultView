@@ -66,7 +66,7 @@ export function GitPanelView({
   };
 
   return (
-    <section aria-label="Git actions" className="space-y-3 border-b border-gray-750 bg-gray-850/40 px-4 py-3 text-sm">
+    <section aria-label="Git actions" className="space-y-3 border-b border-line bg-gray-850/40 px-4 py-3 text-sm">
       <div className="flex items-center gap-2 text-gray-300">
         <span className="font-medium">Git</span>
         <span className="text-xs text-gray-500">{GIT_STATE_LABEL[state]}</span>
@@ -140,7 +140,7 @@ export function GitPanelView({
             value={commitMessage}
             onChange={(e) => onMessageChange(e.target.value)}
             onKeyDown={handleKeyDown}
-            className="w-full resize-none rounded border border-gray-700 bg-gray-900 p-2 text-sm text-gray-200 outline-none focus:border-blue-500"
+            className="w-full resize-none rounded border border-gray-700 bg-gray-900 p-2 text-sm text-gray-200 outline-none focus:border-accent"
           />
           <button
             type="button"

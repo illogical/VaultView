@@ -11,7 +11,7 @@ export function RecentFilesSidebar() {
   const current = params.get("path");
 
   return (
-    <aside aria-label="Recent files" className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-gray-750">
+    <aside aria-label="Recent files" className="flex w-56 shrink-0 flex-col overflow-y-auto border-r border-line">
       <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Recent</div>
       <ul>
         {recent.map((path) => (
@@ -20,7 +20,7 @@ export function RecentFilesSidebar() {
               to={`/view?path=${encodeURIComponent(path)}`}
               title={path}
               aria-current={path === current ? "page" : undefined}
-              className={`flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-850 ${path === current ? "bg-gray-850 text-link" : ""}`}
+              className={`flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-850 ${path === current ? "bg-select text-accent" : ""}`}
             >
               {statusByPath[path] !== undefined && <GitStatusDot status={statusByPath[path]} />}
               <span className="truncate">{basename(path)}</span>

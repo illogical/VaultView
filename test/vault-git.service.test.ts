@@ -31,6 +31,16 @@ describe("vault-git.service", () => {
     expect(entries).toContainEqual({ path: target, status: "modified" });
   });
 
+  it("overlapping whole-vault status calls share one git run, later calls run again", async () => {
+    const [a, b] = await Promise.all([getGitStatus(vaultRoot), getGitStatus(vaultRoot)]);
+    expect(a).toBe(b); // the same parsed array: one git process
+
+    writeFileSync(join(vaultRoot, "00-Inbox", "after.md"), "hi\n", "utf8");
+    const c = await getGitStatus(vaultRoot);
+    expect(c).not.toBe(a);
+    expect(c).toContainEqual({ path: "00-Inbox/after.md", status: "untracked" });
+  });
+
   it("reports an untracked file", async () => {
     writeFileSync(join(vaultRoot, "00-Inbox", "new-file.md"), "hi\n", "utf8");
 

@@ -69,6 +69,13 @@ export const ListTreeInput = z.object({
   path: z.string().optional(),
 });
 
+// REST-only query for GET /api/vault/tree (the MCP tool keeps ListTreeInput).
+// gitStatus=false skips the git status scan, so the browser can show the tree
+// at once and add the dots from GET /api/vault/git/status afterwards.
+export const ListTreeQuery = ListTreeInput.extend({
+  gitStatus: z.enum(["true", "false"]).optional(),
+});
+
 // Per-file git state, matching DevPlanner Doc Manager's final model
 // (docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md §A3):
 // staged-new = first-time add (no HEAD version); modified-staged = staged

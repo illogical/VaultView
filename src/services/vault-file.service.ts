@@ -91,13 +91,23 @@ export function toRelative(vaultRoot: string, absolutePath: string): string {
   return relative(resolve(vaultRoot), absolutePath).split(sep).join("/");
 }
 
-export function listTree(vaultRoot: string, subPath?: string): TreeNode[] {
+export interface ListTreeOptions {
+  /**
+   * Include names starting with "." (`.agents`, `.obsidian`, `.gitignore`).
+   * Default true: MCP agents see everything. The browser's REST route passes
+   * false. `.git` is always skipped.
+   */
+  includeHidden?: boolean;
+}
+
+export function listTree(vaultRoot: string, subPath?: string, options: ListTreeOptions = {}): TreeNode[] {
+  const includeHidden = options.includeHidden ?? true;
   const startAbs = subPath ? resolveVaultPath(vaultRoot, subPath) : resolve(vaultRoot);
   if (!existsSync(startAbs)) return [];
 
   function walk(dirAbs: string): TreeNode[] {
     const entries = readdirSync(dirAbs, { withFileTypes: true })
-      .filter((e) => e.name !== ".git")
+      .filter((e) => e.name !== ".git" && (includeHidden || !e.name.startsWith(".")))
       .sort((a, b) => a.name.localeCompare(b.name));
 
     const nodes: TreeNode[] = [];

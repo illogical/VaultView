@@ -33,7 +33,7 @@ export function BottomBar({ path }: { path: string | null }) {
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- convenience target; the chevron is the keyboard control
     <div
       onClick={onBarClick}
-      className="relative flex h-9 shrink-0 cursor-pointer items-center gap-3 border-t border-gray-750 bg-gray-850/40 px-3 text-xs text-gray-400"
+      className="relative flex h-9 shrink-0 cursor-pointer items-center gap-3 border-t border-line bg-bg-titlebar px-3 text-xs text-gray-400"
     >
       <nav aria-label="Open file" className="z-10 flex min-w-0 items-center gap-0.5 font-mono">
         <button type="button" onClick={() => openBrowserAt("")} className={CRUMB}>

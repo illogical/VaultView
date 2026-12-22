@@ -79,6 +79,32 @@ Plan: `docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md`.
 - [x] Code blocks with Shiki (Dark+, lazy grammars for the 22 languages in DESIGN.md §3), with a language label and Copy button. highlight.js removed
 - [x] Tests: diff model, filename parser, highlighter and rendering, `context=full` route (296 tests pass). Checked in Chromium against a scratch vault: view, code blocks, bottom panel drag/persist, diff in both layouts
 
+## Phase 3f — Cobalt2 color theme
+
+Plan: `docs/features/2026-12-22-cobalt2-color-theme.md`.
+
+- [x] Navy-and-yellow palette measured from Matt's VS Code (Cobalt2): `@theme` tokens (`bg-editor`, `bg-titlebar`, `select`, `line`, `accent`) and a navy `gray-*` ramp; active and selected states in yellow; Cobalt2 heading, link, inline-code and blockquote colors; dark scrollbars; Shiki background `#122738`; lighter diff "modified" tint (2026-12-22)
+- [x] DESIGN.md §1 and §5 updated (departure from DevPlanner's palette, contrast ratios). 296 tests pass; checked with Playwright screenshots of view, editor, bottom panel and diff
+
+## Phase 3g — Fast file browser in Docker, hidden entries
+
+Plan: `docs/features/2026-12-22-fast-tree-and-hidden-entries.md`.
+
+- [x] Browser shows "Loading…" while the tree loads, and only the error if it fails (it used to show "No subfolders / No files" for ~3 s) (2026-12-22)
+- [x] Container git settings `core.checkStat=minimal` and `core.trustctime=false` in `docker/entrypoint.sh`: whole-vault status 2.7 s → 1.5 s; container status still matches the host
+- [x] `GET /api/vault/tree?gitStatus=false`: tree in ~0.4 s; the browser adds dots from `GET /api/vault/git/status` afterwards (no dot while pending, "Git status unavailable" if it fails). Overlapping whole-vault status calls share one git process. Browser requests abort on unmount (StrictMode double-mounts made Chrome queue a second identical status request: dots at 3.3 s → 1.8 s)
+- [x] Hidden (dot) files and folders are left out of the REST tree; MCP `vault_tree` still lists them. A settings toggle for hidden files is a possible later feature
+- [x] Tests: tree query, hidden entries, shared status, browser loading/error/pending states (308 pass)
+
+## Phase 3h — Code-file viewing (planned, not started)
+
+Plan: `docs/features/2026-12-22-code-file-viewing.md`. Build after Matt approves the plan.
+
+- [ ] REST tree lists text files that have a Shiki grammar (json, ts, js, yaml, …), not only `.md`
+- [ ] `GET /api/vault/file` returns raw content for non-markdown files (no frontmatter parse), with a size cap and a binary check
+- [ ] View page: whole-file `CodeView` (Shiki, line numbers) for non-markdown files; Edit hidden (view-only)
+- [ ] Tests and SPECIFICATION.md
+
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK

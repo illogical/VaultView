@@ -5,7 +5,7 @@ interface Props {
 
 export function FileBreadcrumb({ segments, onNavigate }: Props) {
   return (
-    <nav className="flex flex-wrap items-center gap-1 px-3 py-2 text-sm text-gray-400 border-b border-gray-750">
+    <nav className="flex flex-wrap items-center gap-1 px-3 py-2 text-sm text-gray-400 border-b border-line">
       <button type="button" onClick={() => onNavigate(0)} className="hover:text-link">
         AgentVault
       </button>

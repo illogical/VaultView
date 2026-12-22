@@ -146,8 +146,8 @@ export function languagesIn(markdown: string): LanguageId[] {
 }
 
 export const THEME = "dark-plus";
-/** Dark+ paints code on #1E1E1E; blocks here sit on the page's code background instead (DESIGN.md §1). */
-export const COLOR_REPLACEMENTS = { "#1e1e1e": "#0d1117" };
+/** Dark+ paints code on #1E1E1E; blocks here sit on the theme's code background (bg-base) instead (DESIGN.md §1). */
+export const COLOR_REPLACEMENTS = { "#1e1e1e": "#122738" };
 
 let core: Promise<HighlighterCore> | null = null;
 const loaded = new Map<LanguageId, Promise<void>>();

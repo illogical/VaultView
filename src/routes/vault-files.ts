@@ -2,7 +2,7 @@ import { Router } from "express";
 import { config } from "../config/config.service.js";
 import {
   CreateFileInput,
-  ListTreeInput,
+  ListTreeQuery,
   RawSaveInput,
   ReadFileInput,
   ReplaceFileInput,
@@ -26,20 +26,18 @@ import { sendKnownError } from "./http-errors.js";
 
 export const vaultFilesRouter = Router();
 
-async function annotateTreeWithGitStatus(vaultRoot: string) {
-  const entries = await getGitStatus(vaultRoot);
-  const statusByPath = new Map(entries.map((e) => [e.path, e.status]));
-  return statusByPath;
-}
-
 vaultFilesRouter.get("/tree", async (req, res) => {
-  const parsed = ListTreeInput.safeParse(req.query);
+  const parsed = ListTreeQuery.safeParse(req.query);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid query", issues: parsed.error.issues });
   }
   try {
-    const tree = listTree(config.vaultRoot, parsed.data.path);
-    const statusByPath = await annotateTreeWithGitStatus(config.vaultRoot);
+    // The browser never shows hidden (dot) entries; MCP's vault_list_tree still does.
+    const tree = listTree(config.vaultRoot, parsed.data.path, { includeHidden: false });
+    if (parsed.data.gitStatus === "false") return res.json(tree);
+
+    const entries = await getGitStatus(config.vaultRoot);
+    const statusByPath = new Map(entries.map((e) => [e.path, e.status]));
 
     function annotate(nodes: ReturnType<typeof listTree>): unknown[] {
       return nodes.map((node) => ({

@@ -29,10 +29,10 @@ export function FileColumn({ files, selectedPath, onSelect }: Props) {
                 title={file.name}
                 aria-current={selected ? "page" : undefined}
                 className={`flex w-full min-w-0 items-center gap-2 rounded border-l-2 px-2 py-1 text-left text-sm hover:bg-gray-850 ${
-                  selected ? "border-link bg-gray-850 text-link" : "border-transparent text-gray-300"
+                  selected ? "border-accent bg-select text-accent" : "border-transparent text-gray-300"
                 }`}
               >
-                <GitStatusDot status={file.gitStatus ?? "clean"} />
+                {file.gitStatus ? <GitStatusDot status={file.gitStatus} /> : <span className="h-2 w-2 shrink-0" aria-hidden="true" />}
                 {stamp && <span className="shrink-0 font-mono text-xs text-gray-500">{stamp}</span>}
                 <span className="truncate">{title}</span>
               </button>

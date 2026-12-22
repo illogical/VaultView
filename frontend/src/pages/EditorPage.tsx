@@ -91,7 +91,7 @@ export function EditorPage() {
       </DocHeader>
       {gitOpen && <GitPanel path={path} />}
 
-      <div className="flex flex-wrap items-center gap-3 border-b border-gray-750 px-4 py-2 text-xs text-gray-400">
+      <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-2 text-xs text-gray-400">
         <button
           type="button"
           onClick={() => void save()}

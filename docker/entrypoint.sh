@@ -15,6 +15,16 @@ git config --global --add safe.directory "$VAULT_ROOT"
 git config --global core.fileMode false
 git config --global core.autocrlf "${GIT_AUTOCRLF:-true}"
 
+# The vault's index is written by Windows git, which stores inode/uid/dev as
+# 0. Inside the container lstat reports real values, so every tracked file
+# looked stat-dirty and was re-read on each `git status` (the server's status
+# is read-only, so the refreshed index is never written back). Comparing only
+# whole-second mtime and size cut status from ~2.7 s to ~1.5 s
+# (docs/features/2026-12-22-fast-tree-and-hidden-entries.md). Trade-off: a
+# same-second, same-size edit is missed until the file changes again.
+git config --global core.checkStat minimal
+git config --global core.trustctime false
+
 # A global setting loses to the vault's own .git/config. A checkout made by
 # Windows git has `filemode = true` there, so every tracked file would show as
 # modified (436 of 436 in a scratch-copy test). Environment config outranks the

@@ -1,50 +1,63 @@
 # Design system
 
-This document captures **DevPlanner's dark theme** as a standard visual identity for HomeBase-family projects. VaultView is the first project to reuse it deliberately; future sibling projects should import these tokens (as a Tailwind theme extension or CSS variables) rather than redefining a palette from scratch. Source of truth for the values below: `c:\LocalDev\Projects\DevPlanner\frontend\tailwind.config.ts` and `frontend\src\index.css`.
+This document captures the visual identity for HomeBase-family projects. It began as **DevPlanner's dark theme** (source: `c:\LocalDev\Projects\DevPlanner\frontend\tailwind.config.ts` and `frontend\src\index.css`). Since 2026-12-22 VaultView's colors follow VS Code's Cobalt2 theme instead (§1); the typography, styling approach and component patterns below are unchanged. Future sibling projects should import these tokens (as a Tailwind theme extension or CSS variables) rather than redefining a palette from scratch.
 
 ## 1. Color tokens
 
-### Backgrounds
-| Token | Value | Use |
-|---|---|---|
-| `bg-base` | `#0d1117` | Code block and diff background (Shiki's Dark+ `#1E1E1E` is replaced with it) |
-| `bg-app` | `#030712` (Tailwind `gray-950`) | App shell / page background, dark mode |
-| `gray-850` | `#1a2234` | Secondary surface |
-| `gray-750` | `#283141` | Tertiary surface / hover state |
+**VaultView departs from DevPlanner's palette (Matt's preference, 2026-12-22).** It uses the navy-and-yellow palette of VS Code's **Cobalt2** theme, measured from a screenshot of Matt's editor (`docs/features/2026-12-22-cobalt2-color-theme.md`). The layout follows VS Code's: chrome (sidebars, bottom panel) is darker than the document area, and one yellow accent marks what is active or selected. The values below are in `frontend/src/index.css` `@theme`. DevPlanner's original near-black values are in git history, before that date, for sibling projects that want them.
 
-### Text & links
+### Backgrounds
+| Token | Value | VS Code counterpart | Use |
+|---|---|---|---|
+| `bg-app` | `#15232d` | Sidebar, status bar | App background: recent sidebar, bottom file panel |
+| `bg-editor` | `#193549` | Editor | Document area (`main`), editor textarea |
+| `bg-titlebar` | `#122738` | Tab bar | Top header, bottom bar |
+| `bg-base` | `#122738` | | Code block and diff background (Shiki's Dark+ `#1E1E1E` is replaced with it) |
+| `select` | `#0d3a58` | Selected list row | Selected file, active tab |
+| `line` | `#1e3d52` | | Borders between areas |
+| `gray-850` / `gray-800` | `#1f4662` | Current-line highlight | Hover, raised surfaces (buttons) |
+| `gray-750` | `#28597c` | | Button hover / pressed |
+
+Tailwind's whole `gray-*` ramp is redefined in navy and blue-gray, so any `gray-*` utility follows the theme: `gray-200` `#e1efff` (primary text), `gray-400` `#aaaaaa` (secondary text), `gray-500` `#8a9cad` (labels), `gray-600` `#687c8f` (placeholders), `gray-900` `#122738`.
+
+### Accent, text & links
 | Token | Value | Use |
 |---|---|---|
-| `text-prose` | `#d4d4d4` | Body text in rendered markdown |
-| `link` | `#4fc1ff` | Links |
-| `link-hover` | `#7dd3fc` | Link hover state |
+| `accent` | `#ffc600` | Brand name, active tab, selected file (text and left border), resize handle hover, focus border |
+| `text-prose` | `#e1efff` | Body text |
+| `link` | `#9effff` | Links and link-like actions (Edit, Diff, "show") |
+| `link-hover` | `#e1ffff` | Link hover state |
 
 ### Markdown headings (rendered preview)
 | Token | Value |
 |---|---|
-| `h1` | `#9cdcfe` |
-| `h2` | `#dcdcaa` |
-| `h3` | `#c586c0` |
+| `h1` | `#ffc600` (Cobalt2 yellow) |
+| `h2` | `#ff9d00` (Cobalt2 orange) |
+| `h3` | `#fb94ff` (Cobalt2 pink) |
+
+Bold text is white.
 
 ### Code
 | Token | Value | Use |
 |---|---|---|
-| `code-inline-text` | `#ce9178` | Inline code text |
+| `code-inline-text` | `#a5ff90` | Inline code text (Cobalt2's string green), and the "Copied" state |
 | `code-inline-bg` | `rgba(0,0,0,0.35)` | Inline code background |
 
 ### Structure
 | Token | Value | Use |
 |---|---|---|
-| `blockquote-border` | `#416e47` | Blockquote left border |
+| `blockquote-border` | `#0088ff` | Blockquote left border (Cobalt2 blue) |
+
+Scrollbars are thin and navy (`#2d5a7b` thumb), and `color-scheme: dark` keeps native controls dark.
 
 ### Diff viewer (after JetBrains' Darcula diff colors)
-Deleted lines are **gray, not red**, as in JetBrains IDEs. Each kind has a row tint, a stronger word-level tint for the changed words of a paired line, and a mark color for the center band between the panes.
+Deleted lines are **gray, not red**, as in JetBrains IDEs. Each kind has a row tint, a stronger word-level tint for the changed words of a paired line, and a mark color for the center band between the panes. Modified is lighter than Darcula's `#2b3d54`, which disappears on the navy background.
 
 | Kind | Row | Word | Mark |
 |---|---|---|---|
 | Inserted (`diff-added`) | `#294436` | `#3d6b4f` | `#5a9e6f` |
 | Deleted (`diff-deleted`) | `#3e4041` | `#5f6262` | `#8a8e90` |
-| Modified (`diff-modified`) | `#2b3d54` | `#3f5f86` | `#5b8ac4` |
+| Modified (`diff-modified`) | `#274d72` | `#3a6fa3` | `#5b9ae0` |
 | Line numbers (`diff-line-number`) | `#606671` | | |
 
 Rows a side doesn't have are filler, drawn as a faint diagonal hatch (`.diff-filler`).
@@ -93,9 +106,9 @@ These are proven UI patterns from DevPlanner's SourceManager worth reimplementin
 
 ## 5. Accessibility
 
-- All text/background pairings above meet WCAG AA contrast at normal text size on the dark backgrounds (`#0d1117`/`#030712`) — verify this holds if you introduce new token combinations, don't assume.
+- Text colors meet WCAG AA (4.5:1) at normal size on the navy backgrounds (`#193549`, `#15232d`, `#122738`): primary text `#e1efff` 10.9:1 on `#193549`, secondary `#aaaaaa` 5.5:1, label gray `#8a9cad` 4.5:1, accent `#ffc600` 8.1:1, link `#9effff` 11:1. **Exception:** the placeholder gray `gray-600` `#687c8f` ("No files", path separators) is 3.0–3.7:1, below AA. It is kept for de-emphasized, non-essential text, as the old palette's `gray-600` was. Verify any new token combination rather than assuming.
 - Status/git colors should never be the *only* signal — pair color with a label or icon shape (e.g. dot + tooltip text, not just a colored dot) so the UI remains usable for color-blind users.
 
 ## 6. Light mode
 
-DevPlanner's palette above is dark-mode only. If a future project needs light mode, define a parallel token set rather than trying to auto-invert these values — none of DevPlanner's specific hex choices assume they'll be flipped.
+The palette above is dark-mode only. If a future project needs light mode, define a parallel token set rather than trying to auto-invert these values — none of the hex choices assume they'll be flipped.

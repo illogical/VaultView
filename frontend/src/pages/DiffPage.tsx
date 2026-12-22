@@ -81,13 +81,13 @@ export function DiffPage() {
       )}
 
       {modes.length > 0 && (
-        <nav aria-label="Diff mode" className="flex items-center gap-1 border-b border-gray-750 px-4 py-2">
+        <nav aria-label="Diff mode" className="flex items-center gap-1 border-b border-line px-4 py-2">
           {modes.map((m) => (
             <Link
               key={m}
               to={`/diff?path=${encodeURIComponent(path)}&mode=${m}`}
               aria-current={m === mode ? "page" : undefined}
-              className={`rounded px-3 py-1 text-sm ${m === mode ? "bg-gray-850 text-link" : "text-gray-400 hover:text-gray-200"}`}
+              className={`rounded px-3 py-1 text-sm ${m === mode ? "bg-select text-accent" : "text-gray-400 hover:text-gray-200"}`}
             >
               {DIFF_MODE_LABEL[m]}
             </Link>

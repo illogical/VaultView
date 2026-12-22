@@ -271,6 +271,35 @@ describe("git REST routes", () => {
     expect(folder.children[0]).toMatchObject({ path: "10-Projects/brand new/deep note.md", gitStatus: "untracked" });
   });
 
+  it("tree?gitStatus=false skips the status scan; the default still annotates", async () => {
+    write("00-Inbox/fresh.md", "n\n");
+    const fast = await request(app).get("/api/vault/tree").query({ gitStatus: "false" });
+    expect(fast.status).toBe(200);
+    expect(JSON.stringify(fast.body)).not.toContain("gitStatus");
+
+    const full = await request(app).get("/api/vault/tree");
+    const inbox = full.body.find((n: { name: string }) => n.name === "00-Inbox");
+    expect(inbox.children.find((n: { name: string }) => n.name === "fresh.md")).toMatchObject({ gitStatus: "untracked" });
+
+    const bad = await request(app).get("/api/vault/tree").query({ gitStatus: "nope" });
+    expect(bad.status).toBe(400);
+  });
+
+  it("tree hides dot-entries over REST, but they still open by path", async () => {
+    write(".agents/skills/demo/SKILL.md", "skill\n");
+    write(".hidden-note.md", "h\n");
+    write("00-Inbox/.secret.md", "s\n");
+    const res = await request(app).get("/api/vault/tree").query({ gitStatus: "false" });
+    const text = JSON.stringify(res.body);
+    expect(text).not.toContain(".agents");
+    expect(text).not.toContain(".hidden-note.md");
+    expect(text).not.toContain(".secret.md");
+    expect(text).toContain("00-Inbox");
+
+    const file = await request(app).get("/api/vault/file").query({ path: ".agents/skills/demo/SKILL.md" });
+    expect(file.status).toBe(200);
+  });
+
   it("health stays ok", async () => {
     const res = await request(app).get("/api/health");
     expect(res.status).toBe(200);

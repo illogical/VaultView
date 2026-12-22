@@ -113,6 +113,14 @@ export function parseUnifiedDiff(diff: string): DiffModel {
   if (lines.at(-1) === "") lines.pop();
 
   for (const line of lines) {
+    // A file header ends any hunk, and the next file numbers its lines from 1.
+    // (Inside a hunk every line starts with " ", "-", "+" or "\", so this can't be content.)
+    if (line.startsWith("diff --git ")) {
+      flush();
+      inHunk = false;
+      lastOld = 0;
+      continue;
+    }
     const hunk = HUNK.exec(line);
     if (hunk) {
       flush();

@@ -58,6 +58,8 @@ cp .env.example .env   # set VAULT_ROOT to a real vault path (defaults to test/f
 bun run dev             # backend (bun --watch) + frontend (Vite) concurrently
 bun run test            # bun test: backend suites against test/fixtures/vault-template, plus frontend tests (frontend/src/__tests__) — never the real vault
 bun run test:node       # the same suites under Vitest on Node (portability check)
+bun run test:e2e        # Playwright: the diff viewer in Chromium against a scratch vault (first time: bunx playwright install chromium)
+bun run fixtures:diff   # regenerate the golden git diffs in test/fixtures/diffs after changing a case
 bun run typecheck       # backend and frontend
 bun run mcp:smoke       # exercises all 6 MCP tools against a scratch fixture vault
 bun run build && bun run start   # production build of the backend, served on Bun

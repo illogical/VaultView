@@ -1,0 +1,6 @@
+{
+  "name": "vault",
+  "port": 4000,
+  "debug": true,
+  "tags": ["a", "b"]
+}

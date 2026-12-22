@@ -1,0 +1,35 @@
+diff --git a/note.md b/note.md
+index cb1bb28..11b18f8 100644
+--- a/note.md
++++ b/note.md
+@@ -2,7 +2,7 @@ Paragraph line 1: the vault keeps notes in plain markdown.
+ Paragraph line 2: the vault keeps notes in plain markdown.
+ Paragraph line 3: the vault keeps notes in plain markdown.
+ Paragraph line 4: the vault keeps notes in plain markdown.
+-Paragraph line 5: the vault keeps notes in plain markdown.
++Paragraph line 5: the vault keeps NOTES in plain markdown.
+ Paragraph line 6: the vault keeps notes in plain markdown.
+ Paragraph line 7: the vault keeps notes in plain markdown.
+ Paragraph line 8: the vault keeps notes in plain markdown.
+@@ -27,7 +27,7 @@ Paragraph line 26: the vault keeps notes in plain markdown.
+ Paragraph line 27: the vault keeps notes in plain markdown.
+ Paragraph line 28: the vault keeps notes in plain markdown.
+ Paragraph line 29: the vault keeps notes in plain markdown.
+-Paragraph line 30: the vault keeps notes in plain markdown.
++A brand new line 30.
+ Paragraph line 31: the vault keeps notes in plain markdown.
+ Paragraph line 32: the vault keeps notes in plain markdown.
+ Paragraph line 33: the vault keeps notes in plain markdown.
+@@ -48,7 +48,6 @@ Paragraph line 47: the vault keeps notes in plain markdown.
+ Paragraph line 48: the vault keeps notes in plain markdown.
+ Paragraph line 49: the vault keeps notes in plain markdown.
+ Paragraph line 50: the vault keeps notes in plain markdown.
+-Paragraph line 51: the vault keeps notes in plain markdown.
+ Paragraph line 52: the vault keeps notes in plain markdown.
+ Paragraph line 53: the vault keeps notes in plain markdown.
+ Paragraph line 54: the vault keeps notes in plain markdown.
+@@ -58,3 +57,4 @@ Paragraph line 57: the vault keeps notes in plain markdown.
+ Paragraph line 58: the vault keeps notes in plain markdown.
+ Paragraph line 59: the vault keeps notes in plain markdown.
+ Paragraph line 60: the vault keeps notes in plain markdown.
++Appended at the end.

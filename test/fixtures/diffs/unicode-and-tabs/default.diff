@@ -1,0 +1,12 @@
+diff --git a/note.md b/note.md
+index e586c89..11d89f8 100644
+--- a/note.md
++++ b/note.md
+@@ -1,4 +1,4 @@
+-naïve café — 日本語のテキスト
+-👩‍💻 writes code
++naïve café — 日本語の文章
++👩‍💻 reviews code
+ é composed
+-	key:	value
++	key:	new value

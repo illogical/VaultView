@@ -1,0 +1,18 @@
+diff --git a/note.md b/note.md
+index 84b2eda..2fbbbc7 100644
+--- a/note.md
++++ b/note.md
+@@ -1,3 +1,6 @@
++## D
++delta text
++
+ ## A
+ alpha text
+ 
+@@ -6,6 +9,3 @@ beta text
+ 
+ ## C
+ gamma text
+-
+-## D
+-delta text

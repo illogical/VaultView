@@ -1,0 +1,10 @@
+diff --git a/note.md b/note.md
+index 8eb750b..d11d39a 100644
+--- a/note.md
++++ b/note.md
+@@ -1,3 +1,3 @@
+ - item
+-  - nested
+-end
++    - nested
++end  

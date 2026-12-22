@@ -1,0 +1,19 @@
+diff --git a/tool.ts b/tool.ts
+index a0fcede..4cf2d5d 100644
+--- a/tool.ts
++++ b/tool.ts
+@@ -1,8 +1,12 @@
+ import { readFileSync } from "node:fs";
+ 
+-export function loadConfig(path: string) {
++function requireName(value: { name?: string }) {
++  if (!value.name) throw new Error("name missing");
++}
++
++export function readConfig(path: string) {
+   const raw = readFileSync(path, "utf8");
+   const parsed = JSON.parse(raw);
+-  if (!parsed.name) throw new Error("name missing");
++  requireName(parsed);
+   return parsed;
+ }

@@ -1,0 +1,9 @@
+```diff
+diff --git a/x b/x
+--- a/x
++++ b/x
+@@ -1 +1 @@
+-old
++new
+\ No newline at end of file
+```

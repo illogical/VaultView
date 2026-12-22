@@ -1,0 +1,6 @@
+{
+  "name": "vault",
+  "port": 17114,
+  "tags": ["a", "b"],
+  "theme": "cobalt2"
+}

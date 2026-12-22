@@ -1,0 +1,12 @@
+diff --git a/note.md b/note.md
+index 0b74bf8..39e6489 100644
+--- a/note.md
++++ b/note.md
+@@ -1,5 +1,6 @@
+ # Title
+ 
+-First paragraph.
++An inserted sentence.
++First paragraph, revised.
+ The quick brown fox jumps.
+ Closing line.

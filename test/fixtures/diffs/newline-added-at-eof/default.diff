@@ -1,0 +1,9 @@
+diff --git a/note.md b/note.md
+index 3db2aff..a763886 100644
+--- a/note.md
++++ b/note.md
+@@ -1,2 +1,2 @@
+ first
+-last
+\ No newline at end of file
++last

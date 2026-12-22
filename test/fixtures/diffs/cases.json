@@ -1,0 +1,138 @@
+[
+  {
+    "name": "insert-above-edit",
+    "file": "note.md",
+    "mode": "working",
+    "what": "A new line inserted above a line that was also edited: one modified block of 2 old vs 3 new lines.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "delete-and-edit",
+    "file": "note.md",
+    "mode": "working",
+    "what": "Two lines deleted next to an edited one: a modified block with filler on the right.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "move-paragraph",
+    "file": "note.md",
+    "mode": "working",
+    "what": "A paragraph moved from the bottom to the top: a deletion and an insertion far apart.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "scattered-edits",
+    "file": "note.md",
+    "mode": "working",
+    "what": "Edits at lines 5, 30, 51 and an append in a 60-line file: several blocks, gaps in default.diff.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "whitespace-only",
+    "file": "note.md",
+    "mode": "working",
+    "what": "Indentation and trailing-space changes only.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "newline-added-at-eof",
+    "file": "note.md",
+    "mode": "working",
+    "what": "The old file has no final newline; the new one does (\\ No newline marker on the old side).",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "newline-removed-at-eof",
+    "file": "note.md",
+    "mode": "working",
+    "what": "The new file loses its final newline and gains a line (\\ No newline marker on the new side).",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "new-file",
+    "file": "note.md",
+    "mode": "staged",
+    "what": "A staged new file: the old side is empty (@@ -0,0 …).",
+    "old": null,
+    "new": "new.md"
+  },
+  {
+    "name": "deleted-file",
+    "file": "note.md",
+    "mode": "working",
+    "what": "A deleted file: the new side is empty (… +0,0 @@).",
+    "old": "old.md",
+    "new": null
+  },
+  {
+    "name": "empty-to-content",
+    "file": "note.md",
+    "mode": "working",
+    "what": "A committed empty file gets content.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "content-to-empty",
+    "file": "note.md",
+    "mode": "working",
+    "what": "A file is emptied but kept.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "frontmatter-and-table",
+    "file": "note.md",
+    "mode": "working",
+    "what": "A frontmatter field change and a markdown table row edit.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "unicode-and-tabs",
+    "file": "note.md",
+    "mode": "working",
+    "what": "CJK, emoji with ZWJ, combining marks and tabs, edited mid-line.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "diff-syntax-lookalikes",
+    "file": "note.md",
+    "mode": "working",
+    "what": "Content lines that look like diff syntax (+, -, @@, diff --git, ---, +++, backslash) as context, removed and added.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "long-line",
+    "file": "note.md",
+    "mode": "working",
+    "what": "A ~2,000-character line with one word changed in the middle.",
+    "old": "old.md",
+    "new": "new.md"
+  },
+  {
+    "name": "code-ts-refactor",
+    "file": "tool.ts",
+    "mode": "working",
+    "what": "A TypeScript function renamed and a helper extracted.",
+    "old": "old.ts",
+    "new": "new.ts"
+  },
+  {
+    "name": "code-json-edit",
+    "file": "settings.json",
+    "mode": "working",
+    "what": "A JSON value change, a key added and one removed.",
+    "old": "old.json",
+    "new": "new.json"
+  }
+]

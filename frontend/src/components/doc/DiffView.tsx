@@ -47,7 +47,7 @@ function LineText({ text, segments, word }: { text: string; segments?: Segment[]
     <>
       {segments.map((s, i) =>
         s.changed ? (
-          <span key={i} className={`rounded-[2px] ${word}`}>
+          <span key={i} className={`rounded-[2px] ${word}`} data-changed="">
             {s.text}
           </span>
         ) : (
@@ -69,12 +69,13 @@ function FoldBar({ count, onExpand, colSpan }: { count: number; onExpand?: () =>
     <button
       type="button"
       onClick={onExpand}
+      data-fold={count}
       className={`${colSpan} border-y border-line/60 bg-gray-850/50 py-0.5 text-center font-sans text-xs text-gray-500 hover:bg-gray-850 hover:text-gray-300`}
     >
       {body}
     </button>
   ) : (
-    <div className={`${colSpan} border-y border-line/60 bg-gray-850/50 py-0.5 text-center font-sans text-xs text-gray-500`}>
+    <div data-gap={count} className={`${colSpan} border-y border-line/60 bg-gray-850/50 py-0.5 text-center font-sans text-xs text-gray-500`}>
       {body}
     </div>
   );
@@ -114,6 +115,24 @@ function SideCells({ side, kind }: { side: LineSide | null; kind: RowKind }) {
 const SPLIT_GRID = "grid grid-cols-[3.25rem_minmax(0,1fr)_0.75rem_3.25rem_minmax(0,1fr)]";
 const UNIFIED_GRID = "grid grid-cols-[3.25rem_3.25rem_1.25rem_minmax(0,1fr)]";
 
+/** Inputs that don't take text: F7 still steps through differences when one has focus. */
+const NON_TEXT_INPUTS = new Set(["checkbox", "radio", "button", "submit", "reset", "range", "color", "file", "image"]);
+
+/** True when a key press belongs to a field the user is typing in. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof Element)) return false;
+  if (target.closest("textarea, [contenteditable=true]")) return true;
+  const input = target.closest("input");
+  return input !== null && !NON_TEXT_INPUTS.has(input.type);
+}
+
+const noneExpanded = () => ({ split: new Set<number>(), unified: new Set<number>() });
+
+/** Line numbers as data attributes on a row's wrapper, for tests (display:contents, so nothing visual). */
+function lineNos(oldNo: number | null | undefined, newNo: number | null | undefined) {
+  return { ...(oldNo != null ? { "data-old": oldNo } : {}), ...(newNo != null ? { "data-new": newNo } : {}) };
+}
+
 /** True for the first row of a change block: the target of prev/next navigation. */
 function isFirstOfBlock(items: ReadonlyArray<{ kind: string; block?: number | null }>, index: number): boolean {
   const block = items[index]?.block;
@@ -135,17 +154,19 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
 
   const model = useMemo(() => parseUnifiedDiff(diff), [diff]);
   const unified = useMemo(() => toUnified(model), [model]);
-  const [expanded, setExpanded] = useState<ReadonlySet<number>>(new Set());
+  // Opened folds, per layout: a fold is keyed by the index of its first hidden
+  // item, and side-by-side rows and unified lines are indexed differently.
+  const [expanded, setExpanded] = useState<Record<typeof layout, ReadonlySet<number>>>(noneExpanded);
   const [current, setCurrent] = useState(0);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   // A new diff starts folded again, at its first difference.
   useEffect(() => {
-    setExpanded(new Set());
+    setExpanded(noneExpanded());
     setCurrent(0);
   }, [diff]);
 
-  const expand = (start: number) => setExpanded((prev) => new Set(prev).add(start));
+  const expand = (start: number) => setExpanded((prev) => ({ ...prev, [layout]: new Set(prev[layout]).add(start) }));
 
   const goTo = useCallback(
     (block: number) => {
@@ -172,8 +193,7 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "F7") return;
-      const target = e.target as HTMLElement | null;
-      if (target?.closest("input, textarea, [contenteditable=true]")) return;
+      if (isTypingTarget(e.target)) return;
       e.preventDefault();
       goTo(current + (e.shiftKey ? -1 : 1));
     };
@@ -188,8 +208,8 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
     return <p className="px-6 py-4 text-sm text-gray-500">No differences.</p>;
   }
 
-  const foldOptions = { expanded, context: 3, minRun: 8 };
-  const noFold = { expanded, context: 0, minRun: Number.POSITIVE_INFINITY };
+  const foldOptions = { expanded: expanded[layout], context: 3, minRun: 8 };
+  const noFold = { context: 0, minRun: Number.POSITIVE_INFINITY };
 
   const segmentButton = (value: typeof layout, label: string) => (
     <button
@@ -265,7 +285,7 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
                   const band = row.kind === "equal" ? "border-x border-line/70" : `${MARK_BG[row.kind]} opacity-60`;
                   // The anchor sits on a real cell: a display:contents wrapper has no box to scroll to.
                   return (
-                    <div key={entry.index} className="contents">
+                    <div key={entry.index} className="contents" data-kind={row.kind} {...lineNos(row.left?.no, row.right?.no)}>
                       <SideCells side={row.left} kind={row.kind} />
                       <span className={band} aria-hidden="true" {...(first ? { "data-block-start": row.block } : {})} />
                       <SideCells side={row.right} kind={row.kind} />
@@ -290,7 +310,7 @@ export function DiffView({ diff, leftLabel, rightLabel }: Props) {
               const bg = kind ? ROW_BG[kind] : "";
               const first = isFirstOfBlock(unified, entry.index);
               return (
-                <div key={entry.index} className="contents">
+                <div key={entry.index} className="contents" data-kind={line.kind} {...lineNos(line.oldNo, line.newNo)}>
                   <span className={`${NUMBER} ${bg}`} {...(first ? { "data-block-start": line.block } : {})}>
                     {line.oldNo}
                   </span>

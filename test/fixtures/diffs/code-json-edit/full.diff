@@ -1,0 +1,14 @@
+diff --git a/settings.json b/settings.json
+index 89bb84b..cbd6ed6 100644
+--- a/settings.json
++++ b/settings.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "vault",
+-  "port": 4000,
+-  "debug": true,
+-  "tags": ["a", "b"]
++  "port": 17114,
++  "tags": ["a", "b"],
++  "theme": "cobalt2"
+ }

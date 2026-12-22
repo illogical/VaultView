@@ -1,2 +1,5 @@
 # Shell scripts run inside Linux containers: always LF.
 *.sh text eol=lf
+
+# Golden diff fixtures: byte-exact, never converted to CRLF on checkout.
+test/fixtures/diffs/** -text

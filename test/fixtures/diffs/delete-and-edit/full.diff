@@ -1,0 +1,11 @@
+diff --git a/note.md b/note.md
+index 7785904..a257b64 100644
+--- a/note.md
++++ b/note.md
+@@ -1,5 +1,3 @@
+ keep 1
+-drop me
+-and me
+-edit this line please
++edit that line please
+ keep 2

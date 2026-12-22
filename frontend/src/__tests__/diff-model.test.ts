@@ -74,6 +74,31 @@ describe("parseUnifiedDiff", () => {
   it("flags binary files", () => {
     expect(parseUnifiedDiff(`diff --git a/i.png b/i.png\nBinary files a/i.png and b/i.png differ\n`).binary).toBe(true);
   });
+
+  it("reads a hunk header that carries section text after the second @@", () => {
+    const rows = rowsOf(`${HEADER}@@ -3,2 +3,2 @@ ## Heading\n keep\n-old\n+new\n`);
+    expect(rows.map((r) => [r.kind, r.left?.no ?? null, r.right?.no ?? null])).toEqual([
+      ["equal", 3, 3],
+      ["modified", 4, 4],
+    ]);
+  });
+
+  it("a mode-only change or a pure rename has no rows (the viewer says No differences)", () => {
+    const mode = parseUnifiedDiff("diff --git a/n.md b/n.md\nold mode 100644\nnew mode 100755\n");
+    const rename = parseUnifiedDiff("diff --git a/a.md b/b.md\nsimilarity index 100%\nrename from a.md\nrename to b.md\n");
+    for (const m of [mode, rename]) expect(m).toEqual({ rows: [], blockCount: 0, binary: false });
+  });
+
+  it("restarts gap sizing for each file of a multi-file diff", () => {
+    const second = "diff --git a/m.md b/m.md\nindex 3333333..4444444 100644\n--- a/m.md\n+++ b/m.md\n";
+    const model = parseUnifiedDiff(`${HEADER}@@ -20,2 +20,2 @@\n a\n-b\n+B\n${second}@@ -5,1 +5,1 @@\n-c\n+C\n`);
+    expect(model.blockCount).toBe(2);
+    // m.md's first hunk starts at line 5: 4 lines before it, whatever n.md reached.
+    expect(model.rows.filter((r) => r.kind === "gap")).toEqual([
+      { kind: "gap", count: 19 },
+      { kind: "gap", count: 4 },
+    ]);
+  });
 });
 
 describe("wordSegments", () => {

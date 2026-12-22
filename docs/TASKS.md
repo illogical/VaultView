@@ -116,6 +116,17 @@ Plan: `docs/features/2026-12-22-folder-column-chain-and-tree-cache.md`.
 - [x] Skeleton with shimmer on first load only; delayed indeterminate bar while revalidating; pending dot ring with fade; column and row fade-ins; all off under reduced motion
 - [x] Tests: layout, cache slice, chain/rails/skeleton static renders (327 pass). Checked in Chromium at 2484/1400/1000/900/700 px, reopen and reload (no skeleton), reduced motion
 
+## Phase 3j — Diff viewer test coverage
+
+Plan: `docs/features/2026-12-22-diff-viewer-test-coverage.md`.
+
+- [x] Golden real-git corpus: 17 cases in `test/setup/diff-fixtures.ts` (insert above an edit, moves, scattered edits, whitespace, EOF newline either way, new/deleted/emptied files, frontmatter and tables, unicode and tabs, diff-syntax lookalikes, a long line, `.ts` and `.json`). Generated with the real `getGitDiff` by `bun run fixtures:diff` into `test/fixtures/diffs/`; `test/diff-fixtures.test.ts` fails if git or the flags drift (2026-12-22)
+- [x] Model invariants over every case (`diff-model.corpus.test.ts`): the columns rebuild both files, contiguous line numbers and blocks, segments, unified view, gaps, fold coverage; a 20,000-line diff under budget. New parser cases: hunk section text, mode-only/rename, multi-file
+- [x] Component tests with happy-dom + Testing Library (`diff-view.test.tsx`, setup in `__tests__/support/dom.ts`): both layouts draw both files for every case, counts, word highlights, filler, F7/Shift+F7 and the arrow buttons, folds and gaps, collapse toggle, reset on a new diff
+- [x] Playwright (`bun run test:e2e`, `e2e/`): scratch vault on ports 17190/4190, side-by-side cells line up (wrapped lines, filler), F7 scrolling, fold and persisted collapse, staged/working tabs, screenshots of both layouts
+- [x] Fixes the tests found: opened folds leaked between layouts (now kept per layout); F7 did nothing while the Collapse checkbox had focus (only text fields swallow it now); multi-file diffs sized the second file's first gap from the first file
+- [ ] Known limitation, recorded as `it.todo`: lines in a modified block pair by position, so an insertion above an edit lines up unrelated lines (visible in the `code-ts-refactor` screenshot)
+
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK

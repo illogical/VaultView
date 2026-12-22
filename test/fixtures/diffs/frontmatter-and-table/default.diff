@@ -1,0 +1,19 @@
+diff --git a/note.md b/note.md
+index b78eed1..d438d1c 100644
+--- a/note.md
++++ b/note.md
+@@ -1,10 +1,11 @@
+ ---
+ title: Weekly
+-status: draft
+-tags: [a, b]
++status: published
++tags: [a, b, c]
+ ---
+ 
+ | Day | Task | Done |
+ | --- | ---- | ---- |
+-| Mon | Plan | no   |
++| Mon | Plan | yes  |
+ | Tue | Ship | no   |
++| Wed | Rest | -    |

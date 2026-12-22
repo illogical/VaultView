@@ -1,0 +1,18 @@
+diff --git a/note.md b/note.md
+index b016ec6..1a7bbc0 100644
+--- a/note.md
++++ b/note.md
+@@ -1,9 +1,9 @@
+ ```diff
+-diff --git a/x b/x
+---- a/x
+-+++ b/x
++diff --git a/y b/y
++--- a/y
+++++ b/y
+ @@ -1 +1 @@
+ -old
+-+new
+++newer
+ \ No newline at end of file
+ ```

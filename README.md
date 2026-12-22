@@ -12,7 +12,7 @@ VaultView exists so that both humans and LLM agents can create and update vault 
 - Create a new markdown file, or fully replace an existing one, via REST API — the server enforces AgentVault's existing frontmatter/metadata standard.
 - Do the same operations via an **MCP server**, so agents can act on the vault as native tool calls instead of raw HTTP.
 - Edit files in the browser, using raw markdown with a live preview. Saves are lenient: they warn about non-compliant frontmatter instead of blocking. You can also stage, unstage, discard, and commit from the UI. *(Planned: TASKS Phase 3c/3d.)*
-- Run as a standalone Docker container, reachable over Tailscale as the Tailscale Service `vaultview`. *(Planned: Phases 4–5. The earlier HomeBase-adapter approach is retired.)*
+- Run as a standalone Docker container, reachable over Tailscale as the Tailscale Service `vault` (`vault.<tailnet>.ts.net`). See "Deploying" below. The earlier HomeBase-adapter approach is retired.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the technical design and [docs/plans/handoffs/2026-08-23-vaultview-kickoff-handoff.md](docs/plans/handoffs/2026-08-23-vaultview-kickoff-handoff.md) for the full project background and decisions.
 
@@ -22,9 +22,9 @@ Phases 0–3 of `docs/TASKS.md` are implemented: project scaffolding, the integr
 
 ## Tech stack
 
-- Bun runtime and package manager (migration in progress; today's scripts still use npm/Node). The code stays Node-compatible. TypeScript (strict), Express 5 backend, React 19 + Vite frontend
+- Bun runtime and package manager (Bun ≥ 1.5). The code stays Node-compatible. TypeScript (strict), Express 5 backend, React 19 + Vite frontend
 - Zod for schema validation (REST and MCP)
-- Vitest for testing
+- Tests written against the Vitest API; run by `bun test` by default, and by Vitest on Node as a portability check
 - Tailwind CSS v4
 
 ## Project layout
@@ -34,23 +34,48 @@ Phases 0–3 of `docs/TASKS.md` are implemented: project scaffolding, the integr
 /frontend       Vite + React frontend (separate package.json)
 /docs           SPECIFICATION.md, ARCHITECTURE.md, DESIGN.md, TASKS.md, plans/, features/, fixes/
 /scripts        Dev/build/install helper scripts
-/test           Vitest integration tests + fixtures
+/test           Integration tests (Vitest API) + fixtures
 ```
 
 ## Development
 
-Local (non-Docker) dev loop today:
+Local (non-Docker) dev loop today. Requires Bun ≥ 1.5:
 
 ```bash
-npm install
-(cd frontend && npm install)
+bun install
+(cd frontend && bun install)
 cp .env.example .env   # set VAULT_ROOT to a real vault path (defaults to test/fixtures/vault)
-npm run dev             # backend (nodemon) + frontend (Vite) concurrently
-npm test                # Vitest, against test/fixtures/vault-template — never the real vault
-npm run mcp:smoke       # exercises all 6 MCP tools against a scratch fixture vault
+bun run dev             # backend (bun --watch) + frontend (Vite) concurrently
+bun run test            # bun test, against test/fixtures/vault-template — never the real vault
+bun run test:node       # the same suites under Vitest on Node (portability check)
+bun run mcp:smoke       # exercises all 6 MCP tools against a scratch fixture vault
+bun run build && bun run start   # production build of the backend, served on Bun
 ```
 
-A Docker-based dev loop (bind-mounted source, hot reload via nodemon + Vite, SSH-mounted git credentials) is planned for Phase 4 — see `docs/ARCHITECTURE.md` §3.
+A Docker-based dev loop (bind-mounted source, hot reload via `bun --watch` + Vite, SSH-mounted git credentials) is planned for Phase 4 — see `docs/ARCHITECTURE.md` §3.
+
+## Deploying (Docker + Tailscale Service)
+
+Production runs as one container. Its port is published on loopback only, and the host's Tailscale exposes it as `svc:vault` → `https://vault.<tailnet>.ts.net` (see `docs/ARCHITECTURE.md` §4).
+
+```bash
+# .env (git-ignored): VAULT_HOST_PATH=<path to the vault checkout>, VAULTVIEW_HOST_PORT=17108
+docker compose up -d --build        # build + (re)start; also how you deploy an update
+docker compose ps                   # should say (healthy)
+curl http://127.0.0.1:17108/api/health
+```
+
+One-time host setup, on a machine tagged `tag:dev-service-host`:
+
+```bash
+tailscale serve --service=svc:vault --https=443 http://127.0.0.1:17108
+```
+
+**Surviving reboots.** Nothing needs a scheduled task:
+- Tailscale runs as a Windows service, and the `serve` config is stored in Tailscale's own state.
+- The container uses `restart: unless-stopped`, so it comes back whenever Docker comes back.
+- Docker Desktop: **Settings → General → "Start Docker Desktop when you sign in to your computer"** must be on. Docker Desktop only starts after a user signs in, so after an unattended Windows Update reboot VaultView stays down until someone signs in.
+- Tailscale (Windows): tray icon → **Preferences → "Run unattended"** keeps the tailnet connection up when no one is signed in.
 
 ## Data source
 

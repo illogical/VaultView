@@ -36,7 +36,7 @@ VaultView as its own Docker container on a Tailscale Service.
 | Portability rule | No Bun-only APIs (`Bun.serve`, `Bun.file`, `bun:sqlite`, `Bun.$`) in `src/` | Keeps the option to return to Node open. |
 | Editor save strictness | **Lenient for humans**: the browser editor saves raw content, with path and reserved-file safety checks, and reports frontmatter warnings | Human edits must never be blocked by metadata. The strict `PUT /api/vault/file` and the MCP tools are unchanged for agents. |
 | HomeBase | **Retired.** The HomeBase adapter phase is dropped | Matt is moving away from HomeBase and prefers separate Docker containers. |
-| Tailnet exposure | Standalone container with a Tailscale sidecar advertising **`svc:vaultview`**, using tags | It runs independently of other apps. Matt will supply the tailnet policy file to update with `tagOwners`, `autoApprovers.services` and grants. |
+| Tailnet exposure | Standalone container on loopback `127.0.0.1:17108`; the host (`tag:dev-service-host`) advertises **`svc:vault`** with `tailscale serve`, the same way as the other tailnet services | Matches the existing tailnet pattern, needs no new tags and no auth key in the container. Matt will supply the tailnet policy file to update with `tagOwners`, `autoApprovers.services` and grants. |
 
 ## Phases
 
@@ -75,13 +75,13 @@ VaultView as its own Docker container on a Tailscale Service.
 - A 3-stage Dockerfile on `oven/bun`; dev and prod compose files; the vault mounted read-write;
   SSH keys mounted read-only; `safe.directory` set in the entrypoint; the
   `core.fileMode`/`core.autocrlf` overrides (see DevPlanner commit `318ea95`).
-- A `tailscale/tailscale` sidecar with a tagged auth key, `TS_SERVE_CONFIG` and `svc:vaultview`.
+- Loopback-only port `127.0.0.1:17108`; the host advertises `svc:vault` via `tailscale serve` (revised 2026-12-22 to match the existing tailnet pattern instead of a sidecar).
   The app port is not LAN-exposed.
 - Return an updated tailnet policy file to Matt, who applies it himself.
 
 ### D — Follow-ups
 - Point DevPlanner's `ARTIFACT_BASE_URL` and the Scribe/agent links at
-  `vaultview.<tailnet>.ts.net`.
+  `vault.<tailnet>.ts.net`.
 - Re-verify `skills/vaultview-writer/SKILL.md`.
 
 ## Verification
@@ -89,9 +89,37 @@ VaultView as its own Docker container on a Tailscale Service.
 - `bun run mcp:smoke` passes, which shows the strict agent path is unchanged.
 - Manual run against a scratch vault: browse, edit, save (a non-compliant file saves with a
   warning), status dot, diff, stage, commit, then `git log` to confirm.
-- Docker: reach `https://vaultview.<tailnet>.ts.net/view?path=…` from another tailnet device and
+- Docker: reach `https://vault.<tailnet>.ts.net/view?path=…` from another tailnet device and
   commit from inside the container.
 
 ## Results
 
-_Record the Node vs Bun RSS measurements and the per-phase outcomes here._
+### 0b — Bun migration (done 2026-12-21)
+
+**Memory, Node 24.22 vs Bun 1.5.0.** Windows 11, same `tsc` build (`dist/src/index.js`), serving the
+real AgentVault (386 `.md` files) read-only. Load was 2,000 GETs at concurrency 20, alternating
+`/api/vault/tree` and `/api/vault/file`. Memory is the process Working Set, two rounds per runtime.
+
+| | Node | Bun | Δ |
+|---|---|---|---|
+| Idle | 64.3 / 64.5 MB | 50.2 / 44.4 MB | ≈ −27% |
+| Peak under load | 111.7 / 111.7 MB | 81.1 / 77.2 MB | ≈ −29% |
+| 5 s after load | 109.1 / 109.1 MB | 68.8 / 63.1 MB | ≈ −40% |
+| Throughput | 22 rps | 22 rps | — |
+
+Throughput is identical because it is bound by `spawnSync('git', …)` in `vault-git.service.ts`,
+which blocks the event loop on every file read. The runtime makes no difference there. Moving git
+calls to async `spawn` (or caching status) is a follow-up, worth doing before the editor's git panel
+starts polling status.
+
+**What changed**
+- Bun is the package manager (`bun.lock`, root and frontend). `tsx` and `nodemon` are removed.
+- Scripts run on Bun (`bun --watch`, `bun dist/src/index.js`, `bun scripts/mcp-smoke-test.ts`). `start` previously pointed at a
+  non-existent `dist/index.js`.
+- Tests: `bun test ./test` runs the existing Vitest-API suites unchanged (29/29). `vitest run` on
+  Node stays as `test:node` (29/29). `bun --bun vitest` fails: Vitest's module runner under Bun
+  resolves `import { z } from "zod"` to undefined, so that combination is not used.
+- Pre-existing breakage found and fixed: the fixture vault's content files were never committed
+  (only `index.md` was), and on Windows a lowercase-drive cwd made Vitest load `@vitest/runner`
+  twice. Every suite was failing before the migration started.
+- No Bun-only APIs in `src/`. The built `dist/` still imports and runs on Node.

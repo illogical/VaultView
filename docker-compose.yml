@@ -1,0 +1,21 @@
+# Production: rebuild-to-deploy, no source bind mounts.
+#   docker compose up -d --build
+# Reached on the tailnet as svc:vault via host-level `tailscale serve`
+# (docs/ARCHITECTURE.md §4), so the port is published on loopback only.
+name: vaultview
+
+services:
+  vaultview:
+    build:
+      context: .
+      target: runtime
+    image: vaultview:latest
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${VAULTVIEW_HOST_PORT:-17108}:4000"
+    environment:
+      VAULT_ROOT: /vault
+      VAULT_DEFAULT_OWNER: ${VAULT_DEFAULT_OWNER:-Matt / Agent}
+    volumes:
+      # Host path to the vault checkout (git repo), read-write. Set in .env.
+      - ${VAULT_HOST_PATH:?Set VAULT_HOST_PATH in .env to the vault checkout path}:/vault

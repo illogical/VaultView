@@ -5,16 +5,17 @@
   "type": "module",
   "description": "VaultView backend: REST API + MCP server over the AgentVault Obsidian vault.",
   "scripts": {
-    "dev": "concurrently -n backend,frontend -c blue,green \"npm:dev:backend\" \"npm:dev:frontend\"",
-    "dev:backend": "nodemon --legacy-watch --watch src --ext ts,json --exec \"node --import tsx src/dev.ts\"",
-    "dev:frontend": "npm --prefix frontend run dev",
+    "dev": "concurrently -n backend,frontend -c blue,green \"bun:dev:backend\" \"bun:dev:frontend\"",
+    "dev:backend": "bun --watch src/dev.ts",
+    "dev:frontend": "bun run --cwd frontend dev",
     "build": "tsc -p tsconfig.json",
-    "build:frontend": "npm --prefix frontend run build",
-    "start": "node dist/index.js",
+    "build:frontend": "bun run --cwd frontend build",
+    "start": "bun dist/src/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "mcp:smoke": "node --import tsx scripts/mcp-smoke-test.ts"
+    "test": "bun test ./test",
+    "test:watch": "bun test --watch ./test",
+    "test:node": "vitest run",
+    "mcp:smoke": "bun scripts/mcp-smoke-test.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.12.0",
@@ -28,13 +29,13 @@
     "@types/node": "^24.0.0",
     "@types/supertest": "^6.0.2",
     "concurrently": "^9.1.0",
-    "nodemon": "^3.1.9",
     "supertest": "^7.0.0",
-    "tsx": "^4.19.2",
     "typescript": "^7.0.2",
     "vitest": "^4.1.10"
   },
+  "packageManager": "bun@1.5.0",
   "engines": {
+    "bun": ">=1.5.0",
     "node": ">=24"
   }
 }

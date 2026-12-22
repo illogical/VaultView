@@ -16,7 +16,7 @@ Use these versions unless there's a specific reason to diverge:
 | Backend framework | Express ^5.2.1 |
 | Frontend framework | React ^19.2.8 + Vite ^8.2.1 |
 | Schema/validation | Zod (latest 4.x) — used for both REST request/response shapes and MCP tool schemas |
-| Testing | Vitest ^4.1.10 + @testing-library/{react,dom} |
+| Testing | Tests written against the Vitest ^4.1.10 API (+ @testing-library/{react,dom}). `bun test` runs them by default; `vitest run` on Node is kept as the portability check (`test:node`). Both run the same files, so this is one test API, not two |
 | Styling | Tailwind CSS v4.x, utility-first, no component library (see `DESIGN.md`) |
 
 Do not introduce a second validation library, a second CSS approach, or a second test runner without a documented reason — consistency across sibling projects is the point.
@@ -55,10 +55,11 @@ Base image: `oven/bun`.
 
 ## 4. Tailnet exposure *(standard)*
 
-Each app is its own Docker Compose project with a **Tailscale sidecar** (`tailscale/tailscale`). HomeBase is not involved.
-- The sidecar joins the tailnet with a **tagged** auth key (e.g. `tag:vaultview`) and advertises a **Tailscale Service** (`svc:<app>`) via `TS_SERVE_CONFIG`, proxying HTTPS to the app container over the compose network.
-- The app container publishes no LAN ports. Tailscale state is kept in a named volume.
-- Access control lives in the tailnet policy file: `tagOwners`, `autoApprovers.services`, and grants that limit who can reach the service.
+Each app is its own Docker Compose project. Tailscale runs on the **host**, not in a container, which matches every other service on the tailnet. HomeBase is not involved.
+- The app container publishes its port to **loopback only** (VaultView: `127.0.0.1:17108`), never to the LAN.
+- The host is tagged `tag:dev-service-host` and advertises a **Tailscale Service** with `tailscale serve --service=svc:<app> --https=443 http://127.0.0.1:<port>`. VaultView is `svc:vault`, reachable at `vault.<tailnet>.ts.net`.
+- Access control lives in the tailnet policy file: a `grants` entry for who may reach `svc:<app>` on 443, and an `autoApprovers.services` entry approving `tag:dev-service-host` to advertise it. No new tags or auth keys are needed per app.
+- Never commit the real tailnet name; docs use `<tailnet>`.
 
 *(Retired 2026-12-21: the HomeBase `config/homebase.json` registry and in-process adapter model.)*
 
@@ -109,7 +110,7 @@ REST endpoints, mirrored 1:1 by MCP tools:
 
 ### 5.6 Testing
 
-Vitest integration tests run against a small scratch vault fixture under `/test/fixtures/`, never against the real AgentVault — mirrors DevPlanner's and HomeBase's existing test patterns.
+Integration tests (Vitest API, run by `bun test`) run against a small scratch vault fixture under `/test/fixtures/`, never against the real AgentVault — mirrors DevPlanner's and HomeBase's existing test patterns.
 
 ## 6. Deferred (not MVP)
 

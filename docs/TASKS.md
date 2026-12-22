@@ -44,14 +44,16 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 
 ## Phase 3b — Bun runtime migration
 
-- [ ] `bun install` at the root and in `frontend/`; commit `bun.lock`; remove the `package-lock.json` files
-- [ ] Scripts: `bun --watch src/dev.ts` replaces nodemon + tsx, and `bun scripts/mcp-smoke-test.ts`; update `engines`
-- [ ] `bun run test` and `bun run mcp:smoke` pass with no code changes
-- [ ] Measure idle and under-load RSS, Node vs Bun, and record the numbers in the plan doc
-- [ ] No Bun-only APIs in `/src` (portability rule, `ARCHITECTURE.md` §1)
+- [x] `bun install` at the root and in `frontend/`; commit `bun.lock`; remove the `package-lock.json` files
+- [x] Scripts: `bun --watch src/dev.ts` replaces nodemon + tsx, and `bun scripts/mcp-smoke-test.ts`; `start` fixed to `dist/src/index.js`; `packageManager` and `engines` updated
+- [x] `bun run test` (`bun test`, 29/29) and `bun run mcp:smoke` pass with no source changes; `bun run test:node` (Vitest on Node) also passes. Vitest *inside* the Bun runtime (`bun --bun vitest`) fails on Zod interop, so it is not used
+- [x] Measure idle and under-load memory, Node vs Bun, and record the numbers in the plan doc
+- [x] No Bun-only APIs in `/src` (portability rule, `ARCHITECTURE.md` §1)
+- [x] Fixed pre-existing test breakage: restored the missing fixture files (`00-Inbox/2026-01-01_sample-draft.md`, `20-Knowledge/workflows/2026-01-01_sample-workflow.md`) and normalized Vitest's root drive letter (lowercase `c:` cwd on Windows loaded `@vitest/runner` twice)
 
 ## Phase 3c — Editor + git write operations (backend)
 
+- [ ] Make git calls non-blocking: replace `spawnSync` with async `spawn` in `vault-git.service.ts` (today every file read blocks the event loop; ~22 rps on the real vault)
 - [ ] `vault-git.service.ts`: single-file stage, unstage, discard and commit; `staged-new` and modified-staged states; staged (HEAD→index) diff
 - [ ] `POST /api/vault/git/{stage,unstage,discard,commit}` routes and Zod schemas
 - [ ] `PUT /api/vault/file/raw`: lenient save (traversal and reserved-file guards, `frontmatterWarnings[]`, optional `expectedMtime` → 409)
@@ -67,21 +69,23 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 
 ## Phase 4 — Docker dev/prod setup
 
-- [ ] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3
+- [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK
 - [ ] `docker-compose.dev.yml`: bind-mounted repo, named `node_modules` volume, `bun --watch` backend (nodemon `--legacy-watch` fallback), Vite (`CHOKIDAR_USEPOLLING=true`) frontend
-- [ ] Port DevPlanner's `core.fileMode` / `core.autocrlf` git overrides for Windows Docker (DevPlanner commit `318ea95`)
-- [ ] `docker-compose.yml`: production, `runtime` stage image, no bind mounts
-- [ ] Mount AgentVault path as a workspace volume (read-write), analogous to DevPlanner's `DEVPLANNER_WORKSPACE`
-- [ ] Mount host SSH agent/keys read-only; container entrypoint runs `git config --global --add safe.directory <mounted-repo-path>` before any git command (handoff §3, §7)
+- [x] Container-only git settings in `docker/entrypoint.sh`: `safe.directory`, `core.fileMode false`, `core.autocrlf true` (the vault is a CRLF Windows checkout; verified container `git status` matches the host: clean)
+- [x] `docker-compose.yml`: production, `runtime` stage image, no source bind mounts, `restart: unless-stopped`
+- [x] Mount the vault read-write at `/vault` from `VAULT_HOST_PATH` (set in `.env`)
+- [ ] Mount host SSH agent/keys read-only, only needed once fetch/pull/remote compare lands (`safe.directory` is already done in the entrypoint)
 - [ ] Manual verification: `docker compose -f docker-compose.dev.yml up`, confirm hot reload on both backend and frontend, confirm `git status`/`git diff` work inside the container against the mounted vault
 
 ## Phase 5 — Standalone Tailscale Service (replaces the retired HomeBase adapter)
 
-- [ ] `tailscale/tailscale` sidecar in compose: tagged auth key, `TS_SERVE_CONFIG`, advertises `svc:vaultview`; the app publishes no LAN ports
-- [ ] Production server serves the built frontend as a SPA from the same Express app
-- [ ] Health endpoint (vault reachable, `git` usable) for the container healthcheck
-- [ ] Tailnet policy file updated (`tagOwners`, `autoApprovers.services`, grants) and returned to Matt to apply
-- [ ] Manual verification: open `https://vaultview.<tailnet>.ts.net/view?path=…` from another tailnet device
+- [x] Prod compose publishes the app on `127.0.0.1:17108` only (no LAN exposure)
+- [x] On the `tag:dev-service-host` host: define `svc:vault` (tcp:443) in the admin console, then `tailscale serve --service=svc:vault --https=443 http://127.0.0.1:17108` (tiny-tower, 2026-12-22)
+- [x] Production server serves the built frontend as a SPA from the same Express app (`FRONTEND_DIST`; unknown `/api/*` stays JSON 404)
+- [x] Health endpoint (vault reachable, `git` usable; 503 `degraded` otherwise) for the container healthcheck
+- [x] Tailnet policy file updated (`grants`, `autoApprovers.services`) and returned to Matt to apply
+- [ ] Manual verification: open `https://vault.<tailnet>.ts.net/view?path=…` from another tailnet device
+- [ ] Survive reboots: enable Docker Desktop "Start when you sign in" and Tailscale "Run unattended" on tiny-tower (see README "Deploying")
 - [ ] Follow-up: point DevPlanner `ARTIFACT_BASE_URL` and the agent/Scribe links at the new host
 
 ## Phase 6 — Agent skill(s)

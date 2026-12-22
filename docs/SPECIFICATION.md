@@ -171,6 +171,9 @@ All routes mounted under `/api/vault`. All request bodies/query params validated
 | `PUT` | `/api/vault/file` | `ReplaceFileInput` (body) | `FileRecord` | `404` if path doesn't exist (replace targets an existing file only — use `POST` to create); `400` if the new content's frontmatter fails validation or targets a reserved file; `422` if frontmatter is unparseable. |
 | `GET` | `/api/vault/git/status` | `GitStatusInput` (query) | `GitStatusEntry[]` | Backed by `git status --porcelain=v1`; no credentials required. |
 | `GET` | `/api/vault/git/diff` | `GitDiffInput` (query) | `GitDiffResult` | Backed by `git diff`/`git show`; diffing against a remote ref requires the SSH-mounted credentials (`ARCHITECTURE.md` §5.4). |
+| `GET` | `/api/health` | none | `{ status: "ok" \| "degraded", vaultReachable: boolean, gitUsable: boolean }` | `200` when the vault root exists and git works against it, `503` otherwise. Used by the container `HEALTHCHECK`. Outside `/api/vault`. |
+
+Any other `/api/*` path returns `404` JSON `{ error: "Not found" }`. In production every non-API path serves the built frontend (`FRONTEND_DIST`) with SPA fallback to `index.html`, so client routes like `/view?path=…` deep-link correctly.
 
 Common error cases across write routes: reserved-file overwrite attempt (`index.md`/`log.md`) → `403`; invalid tag / invalid status enum value → `400` with the offending field named in `issues`.
 

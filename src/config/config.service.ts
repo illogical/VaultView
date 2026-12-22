@@ -24,6 +24,13 @@ export class ConfigService {
   /** Name/path of the git binary invoked via spawnSync. */
   gitBin = "git";
 
+  /**
+   * Directory holding the built frontend (`vite build` output). When it
+   * exists, the backend serves it as a SPA alongside the API (production).
+   * In dev, Vite serves the frontend instead and this directory is absent.
+   */
+  frontendDist = resolve(process.cwd(), "frontend/dist");
+
   private loaded = false;
 
   /**
@@ -57,6 +64,9 @@ export class ConfigService {
     }
     if (process.env["GIT_BIN"]) {
       this.gitBin = process.env["GIT_BIN"];
+    }
+    if (process.env["FRONTEND_DIST"]) {
+      this.frontendDist = resolve(process.env["FRONTEND_DIST"]);
     }
 
     this.loaded = true;

@@ -255,6 +255,38 @@ describe("raw save on a CRLF checkout with core.autocrlf=true", () => {
   });
 });
 
+describe("GET /api/vault/file returns the raw text for the editor", () => {
+  const t = setup();
+  beforeEach(() => t.init({ autocrlf: true, crlf: true }));
+  afterEach(() => destroyTestVault(t.root));
+
+  it("content is the exact bytes on disk (CRLF kept, frontmatter included)", async () => {
+    const res = await request(t.app).get("/api/vault/file").query({ path: SAMPLE });
+    expect(res.status).toBe(200);
+    expect(res.body.content).toBe(t.read(SAMPLE));
+    expect(res.body.content).toContain("\r\n");
+    expect(res.body.content.startsWith("---")).toBe(true);
+  });
+
+  it("content round-trips: load, then save it unchanged with the returned mtime", async () => {
+    const loaded = await request(t.app).get("/api/vault/file").query({ path: SAMPLE });
+    const saved = await t.save({
+      path: SAMPLE,
+      content: loaded.body.content,
+      expectedMtimeMs: loaded.body.mtimeMs,
+    });
+    expect(saved.status).toBe(200);
+    expect(t.read(SAMPLE)).toBe(loaded.body.content);
+    expect(saved.body.gitStatus).toBe("clean");
+  });
+
+  it("the shared readVaultFile record (what MCP vault_read_file serializes) has no content or mtimeMs", async () => {
+    const { readVaultFile } = await import("../src/services/vault-file.service.js");
+    const record = readVaultFile(t.root, SAMPLE);
+    expect(Object.keys(record).sort()).toEqual(["body", "frontmatter", "path"]);
+  });
+});
+
 describe("strict PUT /api/vault/file is unchanged for agents", () => {
   const t = setup();
   beforeEach(() => t.init());

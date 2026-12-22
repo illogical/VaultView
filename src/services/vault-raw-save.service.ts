@@ -33,6 +33,21 @@ export async function getVaultFileMtimeMs(vaultRoot: string, relPath: string): P
   return mtimeMsOf(resolveVaultPath(vaultRoot, relPath));
 }
 
+/**
+ * Raw text plus the mtime the editor sends back as expectedMtimeMs. The mtime is
+ * read first: if the file changes during the read, the saved mtime is older than
+ * the text, so the next save fails with STALE instead of silently overwriting.
+ */
+export async function readVaultFileWithMtime(
+  vaultRoot: string,
+  relPath: string,
+): Promise<{ content: string; mtimeMs: number }> {
+  const abs = resolveVaultPath(vaultRoot, relPath);
+  const mtimeMs = await mtimeMsOf(abs);
+  const content = await readFile(abs, "utf8");
+  return { content, mtimeMs };
+}
+
 /** A file's line-ending style, judged by its first line break (what editors do). */
 function lineEndingsOf(text: string): "lf" | "crlf" {
   const firstBreak = text.indexOf("\n");

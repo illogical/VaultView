@@ -21,7 +21,7 @@ import {
   replaceVaultFile,
 } from "../services/vault-file.service.js";
 import { getFileGitState, getGitStatus, resolveGitPath } from "../services/vault-git.service.js";
-import { getVaultFileMtimeMs, saveRawVaultFile } from "../services/vault-raw-save.service.js";
+import { readVaultFileWithMtime, saveRawVaultFile } from "../services/vault-raw-save.service.js";
 import { sendKnownError } from "./http-errors.js";
 
 export const vaultFilesRouter = Router();
@@ -66,10 +66,11 @@ vaultFilesRouter.get("/file", async (req, res) => {
     resolveGitPath(config.vaultRoot, parsed.data.path, { allowRoot: true });
     const record = readVaultFile(config.vaultRoot, parsed.data.path);
     const status = await getFileGitState(config.vaultRoot, record.path);
-    // mtimeMs is REST-only (the MCP vault_read_file output is unchanged): the
-    // editor sends it back as expectedMtimeMs on PUT /file/raw.
-    const mtimeMs = await getVaultFileMtimeMs(config.vaultRoot, record.path);
-    res.json({ ...record, gitStatus: status, mtimeMs });
+    // mtimeMs and content are REST-only (the MCP vault_read_file output is
+    // unchanged). The editor loads content (the raw text, frontmatter included)
+    // and sends mtimeMs back as expectedMtimeMs on PUT /file/raw.
+    const { content, mtimeMs } = await readVaultFileWithMtime(config.vaultRoot, record.path);
+    res.json({ ...record, gitStatus: status, mtimeMs, content });
   } catch (err) {
     if (err instanceof PathTraversalError || err instanceof InvalidPathError) {
       return res.status(400).json({ error: err.message });

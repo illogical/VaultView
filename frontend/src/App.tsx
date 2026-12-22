@@ -1,5 +1,6 @@
-import { FileBrowserDrawer } from "./components/doc/FileBrowserDrawer.js";
+import { RouterProvider } from "react-router-dom";
+import { router } from "./router.js";
 
 export default function App() {
-  return <FileBrowserDrawer />;
+  return <RouterProvider router={router} />;
 }

@@ -15,4 +15,12 @@ git config --global --add safe.directory "$VAULT_ROOT"
 git config --global core.fileMode false
 git config --global core.autocrlf "${GIT_AUTOCRLF:-true}"
 
+# A global setting loses to the vault's own .git/config. A checkout made by
+# Windows git has `filemode = true` there, so every tracked file would show as
+# modified (436 of 436 in a scratch-copy test). Environment config outranks the
+# repo's local config and writes nothing to disk, so it is set here as well.
+export GIT_CONFIG_COUNT=1
+export GIT_CONFIG_KEY_0=core.fileMode
+export GIT_CONFIG_VALUE_0=false
+
 exec "$@"

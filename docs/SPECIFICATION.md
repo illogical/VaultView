@@ -146,7 +146,8 @@ const FileRecord = z.object({
   gitStatus: GitState.optional(),
 });
 // REST GET /api/vault/file additionally returns `mtimeMs: number` (integer ms),
-// sent back as `expectedMtimeMs` on PUT /api/vault/file/raw. MCP vault_read_file does not.
+// sent back as `expectedMtimeMs` on PUT /api/vault/file/raw, and `content: string`
+// (the raw file text, frontmatter included, for the editor). MCP vault_read_file returns neither.
 
 const GitStatusInput = z.object({
   path: z.string().optional(), // single file, or whole-vault status if omitted
@@ -216,7 +217,7 @@ All routes mounted under `/api/vault`. All request bodies/query params validated
 | Method | Path | Input | Output | Notes |
 |---|---|---|---|---|
 | `GET` | `/api/vault/tree` | `ListTreeInput` (query) | folder/file tree, each file annotated with git status | Read-only, no auth needed for status. |
-| `GET` | `/api/vault/file` | `ReadFileInput` (query) | `FileRecord` + `mtimeMs` | `404` if not found; `400` on path traversal (`..` segments, absolute paths escaping vault root) or a `.git` path. `mtimeMs` (integer ms) is what the editor sends back as `expectedMtimeMs`. |
+| `GET` | `/api/vault/file` | `ReadFileInput` (query) | `FileRecord` + `mtimeMs` + `content` | `404` if not found; `400` on path traversal (`..` segments, absolute paths escaping vault root) or a `.git` path. `mtimeMs` (integer ms) is what the editor sends back as `expectedMtimeMs`. `content` is the raw file text (frontmatter included, CRLF kept), which the editor edits and sends back as `content`. The mtime is read before the text, so a write during the read makes the next save return `409 STALE` rather than overwrite it. |
 | `POST` | `/api/vault/file` | `CreateFileInput` (body) | `FileRecord` (the written file) | `409` if the derived/overridden path already exists; `400` if `pathOverride` targets a reserved file or escapes the vault root; enforces §5's algorithm. |
 | `PUT` | `/api/vault/file` | `ReplaceFileInput` (body) | `FileRecord` | `404` if path doesn't exist (replace targets an existing file only — use `POST` to create); `400` if the new content's frontmatter fails validation or targets a reserved file; `422` if frontmatter is unparseable. |
 | `PUT` | `/api/vault/file/raw` | `RawSaveInput` (body) | `RawSaveResult` | **Lenient human-editor save** (§5). Writes `content` as given, never rewrites `updated`, reports frontmatter problems as `frontmatterWarnings` instead of rejecting. `400` traversal/`.git`/non-`.md`/folder target; `403` reserved file; `404` missing file (creation stays `POST`); `409 STALE` (`{ currentMtimeMs }`) if `expectedMtimeMs` is given and the file's mtime differs. |
@@ -288,6 +289,18 @@ The production container has no git identity configured. Name and email are each
 3. `VaultView` / `vaultview@localhost`
 
 The resolved identity is used for both author and committer, passed as `GIT_AUTHOR_*`/`GIT_COMMITTER_*` env vars on the commit process. VaultView never writes it to any git config.
+
+### 4.4 Client routes (browser UI)
+
+The SPA owns these paths. The server serves `index.html` for them (§4, SPA fallback), so each can be deep-linked:
+
+| Route | Query | Page |
+|---|---|---|
+| `/view` | `path` (vault-relative `.md` file) | Rendered markdown, git badge, link to the editor |
+| `/editor` | `path` | Raw text editor with live preview, Ctrl+S save, unsaved-changes guard, STALE recovery |
+| `/diff` | `path`, `mode=working\|staged` | Unified diff against HEAD (`mode` picks working tree or index); only the modes the file's state allows are offered |
+
+Every page shows the file's git panel (stage, unstage, discard, commit). Commit is offered only for `staged` and `staged-new`, and discard only for `modified` and `modified-staged`. The UI rules are the same as the §4.2 operation rules. Untracked files never get a discard action. A warning is shown for `modified-staged`. The status badge is refreshed from each save and git response, and polled every 30 s while the tab is visible.
 
 ## 5. Metadata enforcement algorithm
 

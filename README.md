@@ -8,10 +8,11 @@ VaultView exists so that both humans and LLM agents can create and update vault 
 
 ## What it does (MVP)
 
-- Browse the AgentVault folder tree and preview any markdown file (rendered), with per-file git status (clean/modified/staged/staged-new/modified-staged/untracked) and a compare/diff view (HEAD or a chosen ref → working tree, or HEAD → staged).
+- Browse the AgentVault folder tree (a slide-out browser) and preview any markdown file (rendered), with per-file git status (clean/modified/staged/staged-new/modified-staged/untracked) and a diff view (HEAD → working tree, or HEAD → staged).
 - Create a new markdown file, or fully replace an existing one, via REST API — the server enforces AgentVault's existing frontmatter/metadata standard.
 - Do the same operations via an **MCP server**, so agents can act on the vault as native tool calls instead of raw HTTP.
-- Edit files in the browser, using raw markdown with a live preview. Saves are lenient: they warn about non-compliant frontmatter instead of blocking. You can also stage, unstage, discard, and commit from the UI. *(The backend is done: `PUT /api/vault/file/raw` and `POST /api/vault/git/{stage,unstage,discard,commit}`, Phase 3c. The UI is Phase 3d.)*
+- Edit files in the browser, using raw markdown with a live preview (`/editor`). Ctrl+S saves, and leaving with unsaved edits asks first. Saves are lenient: they warn about non-compliant frontmatter instead of blocking. If the file changed on disk since you opened it (for example in Obsidian), you can reload it or overwrite it.
+- Stage, unstage, discard, and commit a file from the git panel on every page, with a diff view (`/diff`) that switches between the working tree and the index.
 - Run as a standalone Docker container, reachable over Tailscale as the Tailscale Service `vault` (`vault.<tailnet>.ts.net`). See "Deploying" below. The earlier HomeBase-adapter approach is retired.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the technical design and [docs/plans/handoffs/2026-08-23-vaultview-kickoff-handoff.md](docs/plans/handoffs/2026-08-23-vaultview-kickoff-handoff.md) for the full project background and decisions.
@@ -22,10 +23,11 @@ Done:
 - Phases 0–3: scaffolding, the integrated browser/viewer/git-status/diff feature, the metadata-enforced create/replace REST API, and the MCP server.
 - 3b: the Bun runtime.
 - 3c: the editor and git write backend. Git calls are non-blocking. Single-file stage/unstage/discard/commit is serialized per vault. There is a staged diff, and a lenient raw save with mtime conflict detection.
+- 3d: the viewer, editor, and diff UI, ported in pattern from DevPlanner's Doc Manager. Routes `/view`, `/editor`, and `/diff`, a Zustand store, the git panel, the diff mode switcher, and recent files. Plan and design: [docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md](docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md) §B.
 - 4: Docker.
-- 5: the standalone Tailscale Service.
+- 5: the standalone Tailscale Service. The production container is up; the remaining manual checks (reaching it from another device, reboot survival) are listed under Phase 5 in [docs/TASKS.md](docs/TASKS.md).
 
-Next is Phase 3d, the editor and git UI ported from DevPlanner's Doc Manager, per [docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md](docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md). See [docs/TASKS.md](docs/TASKS.md) for current progress and [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the REST/MCP API contracts.
+See [docs/TASKS.md](docs/TASKS.md) for current progress and [docs/SPECIFICATION.md](docs/SPECIFICATION.md) (including §4.4, the browser routes) for the REST/MCP API contracts.
 
 ## Tech stack
 
@@ -53,10 +55,12 @@ bun install
 (cd frontend && bun install)
 cp .env.example .env   # set VAULT_ROOT to a real vault path (defaults to test/fixtures/vault)
 bun run dev             # backend (bun --watch) + frontend (Vite) concurrently
-bun run test            # bun test, against test/fixtures/vault-template — never the real vault
+bun run test            # bun test: backend suites against test/fixtures/vault-template, plus frontend tests (frontend/src/__tests__) — never the real vault
 bun run test:node       # the same suites under Vitest on Node (portability check)
+bun run typecheck       # backend and frontend
 bun run mcp:smoke       # exercises all 6 MCP tools against a scratch fixture vault
 bun run build && bun run start   # production build of the backend, served on Bun
+bun run build:frontend  # production build of the browser UI into frontend/dist
 ```
 
 A Docker-based dev loop (bind-mounted source, hot reload via `bun --watch` + Vite, SSH-mounted git credentials) is planned for Phase 4 — see `docs/ARCHITECTURE.md` §3.

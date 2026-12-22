@@ -15,6 +15,7 @@ Use these versions unless there's a specific reason to diverge:
 | Language | TypeScript ^7.0.2, strict mode (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`) |
 | Backend framework | Express ^5.2.1 |
 | Frontend framework | React ^19.2.8 + Vite ^8.2.1 |
+| Client routing and state | react-router-dom ^7 (data router, for `useBlocker`) and Zustand ^5. The same versions as DevPlanner's Doc Manager (decision in the 2026-12-21 plan, §B1) |
 | Schema/validation | Zod (latest 4.x) — used for both REST request/response shapes and MCP tool schemas |
 | Testing | Tests written against the Vitest ^4.1.10 API (+ @testing-library/{react,dom}). `bun test` runs them by default; `vitest run` on Node is kept as the portability check (`test:node`). Both run the same files, so this is one test API, not two |
 | Styling | Tailwind CSS v4.x, utility-first, no component library (see `DESIGN.md`) |

@@ -61,17 +61,19 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 
 ## Phase 3d — Viewer / Editor / Diff UI (port of DevPlanner Doc Manager)
 
-- [ ] Routing for `/view`, `/editor` and `/diff?path=…`, plus a top nav
-- [ ] Zustand store (file, git and UI slices)
-- [ ] Editor: raw text with live preview, unsaved-changes guard, Ctrl+S, frontmatter-warning banner
-- [ ] Git commit panel (stage, unstage, discard, commit) and a diff mode switcher (working vs HEAD, staged vs HEAD)
-- [ ] Recent-files sidebar
+- [x] Routing for `/view`, `/editor` and `/diff?path=…&mode=…`, plus a top nav (2026-12-22; `frontend/src/router.tsx`, `components/layout/AppShell.tsx`)
+- [x] Zustand store (file, git, editor and UI slices) (`frontend/src/store/`)
+- [x] Editor: raw text with live preview, unsaved-changes guard (in-app and `beforeunload`), Ctrl+S, frontmatter-warning banner, and STALE recovery (Reload / Overwrite)
+- [x] Git panel (stage, unstage, discard, commit), gated by the state rules in `lib/git-rules.ts`, and a diff mode switcher (working vs HEAD, staged vs HEAD)
+- [x] Recent-files sidebar
+- [x] Frontend tests: `frontend/src/__tests__/` (55 tests: state rules, markdown helpers, store with a fake server, panel markup), run by `bun run test` and `test:node`
+- [x] Docker verification against a scratch copy of the vault (36 end-to-end API checks; screenshots of view, editor and diff). Built from the same Dockerfile as production. The real vault was only read.
 
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK
 - [ ] `docker-compose.dev.yml`: bind-mounted repo, named `node_modules` volume, `bun --watch` backend (nodemon `--legacy-watch` fallback), Vite (`CHOKIDAR_USEPOLLING=true`) frontend
-- [x] Container-only git settings in `docker/entrypoint.sh`: `safe.directory`, `core.fileMode false`, `core.autocrlf true` (the vault is a CRLF Windows checkout; verified container `git status` matches the host: clean)
+- [x] Container-only git settings in `docker/entrypoint.sh`: `safe.directory`, `core.fileMode false`, `core.autocrlf true` (the vault is a CRLF Windows checkout; verified container `git status` matches the host: clean). 2026-12-22: `core.fileMode=false` is also set through `GIT_CONFIG_*` env, because a global setting loses to a vault's own `.git/config`, and Windows git writes `filemode = true` there. Without it every tracked file showed as modified (436 of 436 in a scratch-copy test).
 - [x] `docker-compose.yml`: production, `runtime` stage image, no source bind mounts, `restart: unless-stopped`
 - [x] Mount the vault read-write at `/vault` from `VAULT_HOST_PATH` (set in `.env`)
 - [ ] Mount host SSH agent/keys read-only, only needed once fetch/pull/remote compare lands (`safe.directory` is already done in the entrypoint)

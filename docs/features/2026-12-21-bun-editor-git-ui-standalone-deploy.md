@@ -193,6 +193,114 @@ pins `core.autocrlf=false` by default, so the host's global config can't change 
 - Reference: DevPlanner `frontend/src/pages/{Viewer,Editor,DiffViewer}Page.tsx`,
   `components/doc/*`, `store/slices/gitSlice.ts`.
 
+#### B — detailed design (Phase 3d, written 2026-12-22 before implementation)
+
+Lessons from DevPlanner doc 11 that this design carries over: commit only from `staged`/`staged-new`
+(not `modified-staged`), a warning banner for `modified-staged`, refresh the status after every save
+and git action, and never let an action on one file overwrite the open file's indicator. Doc 05
+adds: status polls every 30 s only while the tab is visible, and untracked files get Stage only.
+
+**B0. One additive REST field.** `GET /api/vault/file` also returns `content`, the raw text exactly
+as on disk, frontmatter included. The editor needs it, because `frontmatter` + `body` can't
+round-trip key order, quoting or CRLF. It is REST-only, so the MCP `vault_read_file` output is
+unchanged. `SPECIFICATION.md` §4 is updated, and a route test covers CRLF bytes.
+
+**B1. Stack.** The frontend adds `react-router-dom` ^7 and `zustand` ^5, the same versions DevPlanner
+uses, and no other runtime dependency. Diff rendering uses the server's unified diff text (no `diff`
+package). Frontend tests live in `test/frontend/` and use the Vitest API, so `bun test` and
+`test:node` run them. Store tests mock `fetch`. Component tests use `renderToStaticMarkup`, so no
+DOM library is needed. The root `typecheck` script also runs the frontend typecheck, which covers
+`test/frontend/`.
+
+**B2. Routes and shell.** `createBrowserRouter`, a data router, because `useBlocker` needs one.
+- `/view?path=`, `/editor?path=`, `/diff?path=…&mode=working|staged`; `/` redirects to `/view`.
+  Unknown client routes get a "Not found" card (the server already falls back to `index.html`).
+- Header: VaultView, the tabs View · Editor · Diff (they keep `path` between tabs), and a Browse
+  button that opens the slide-out file browser (`DESIGN.md` §4).
+- Left column: the recent-files sidebar (collapsible).
+
+**B3. Store** (Zustand, one slice per concern in `frontend/src/store/`):
+- `fileSlice`: the loaded `file` (path, frontmatter, body, content, mtimeMs, gitStatus) and its
+  load state. `loadFile(path)`.
+- `editorSlice`: `draft`, `saved` (text as last loaded or saved), `saveState`
+  (`idle | saving | saved | error | stale`), `warnings`, `staleMtimeMs`, `setDraft`,
+  `save({ overwrite })`, `reloadFromDisk()`.
+- `gitSlice`: `statusByPath`, `busy`, `error`, `commitMessage`, `refreshStatus(path)`, `stage`,
+  `unstage`, `discard`, `commit`.
+- `uiSlice`: `browserOpen`, `recentOpen`, `gitPanelOpen`, `recent` (localStorage, newest first, max 10).
+- Pure rules in `frontend/src/lib/git-rules.ts`: `canStage`, `canUnstage`, `canDiscard`, `canCommit`,
+  `diffModesFor(state)`, plus `isDirty(draft, saved)`, which ignores CRLF vs LF.
+- The store enforces the same rules as the UI. An illegal action (commit on `modified-staged`,
+  discard on `untracked`) returns without calling `fetch`.
+
+**B4. Editor.** A split layout: textarea on the left, live preview on the right (frontmatter
+stripped). Ctrl/Cmd+S saves, and Tab inserts two spaces (DevPlanner `EditorPane`). A save sends
+`{ path, content: draft, expectedMtimeMs }`. The response gives `mtimeMs` for the next save,
+`gitStatus` for the dot (the status is refreshed from the save response, not a separate GET), and
+`frontmatterWarnings` for a yellow banner.
+- Unsaved-changes guard: `useBlocker` for in-app navigation (a confirm), and `beforeunload`.
+- Save state line: Saving… / Saved / Unsaved changes / Save failed.
+- Only `.md` files are editable. Other files show a notice, and the save control is disabled.
+- **STALE (409):** the draft is kept. The banner offers exactly two actions: **Reload from disk**
+  (after a confirm, because it discards the draft) and **Overwrite** (re-sends without
+  `expectedMtimeMs`).
+- Warnings come only from a save response, because `GET /file` doesn't return them. The banner
+  stays until the next save.
+
+**B5. Git panel.** It sits under the document header on the view, editor and diff pages. It opens
+from the status badge.
+
+| State | Stage | Unstage | Discard | Commit | Notes |
+|---|---|---|---|---|---|
+| `clean` | — | — | — | — | "All changes committed." |
+| `modified` | ✓ | — | ✓ | — | Link to the working diff |
+| `staged` | — | ✓ | — | ✓ | Link to the staged diff |
+| `staged-new` | — | ✓ | — | ✓ | New file; default message `Add <name>` |
+| `modified-staged` | ✓ | ✓ | ✓ | — | Yellow warning; the commit form is hidden |
+| `untracked` | ✓ | — | — | — | Never a discard button |
+
+- Discard is disabled while the editor has unsaved edits ("Save or reload first"). Discard rewrites
+  the file on disk, and a later save would undo it.
+- After a discard of the open file, the content is reloaded, because the disk changed.
+- Commit: Enter commits, Shift+Enter adds a newline. The message is trimmed and must be non-empty.
+- Status polling: every 30 s, only while the tab is visible and no action is running. It refreshes
+  the open file's state with `GET /git/status?path=`, never the draft.
+
+**B6. Diff page.** Mode tabs come from `diffModesFor(state)`:
+- `modified` → Working (HEAD→working)
+- `staged`, `staged-new` → Staged (HEAD→index)
+- `modified-staged` → Staged and Working
+- `clean` → Working (shows "No differences.")
+- `untracked` → no tabs, and a "Not tracked by git" message
+
+The tab is kept in `?mode=` and defaults to the first tab. The diff is rendered with the existing
+`DiffView`. `staged-new` shows a "New file, no previous commit" note. The git panel is on this page
+too.
+
+**B7. Recent files.** Each successful file load adds the path to the front of `recent`, capped at
+10, in `localStorage` (`vaultview.recentFiles`). The sidebar shows each entry's status dot. A failed
+load removes the entry.
+
+**B8. File browser.** The existing folder and file columns move into a slide-out drawer. Clicking a
+file navigates to `/view?path=`. The dots come from the tree annotation, overridden by
+`statusByPath`. The tree reloads each time the drawer opens.
+
+**B9. Frontend tests (`test/frontend/`).** Covered:
+- `git-rules`: every state against every action, and each refusal.
+- `markdown`: frontmatter stripping and the CRLF-insensitive dirty check.
+- Store, with mocked `fetch`: load; edit makes the file dirty; save success takes the status from
+  the response and clears dirty; a 409 keeps the draft and sets stale; reload clears the draft;
+  overwrite omits `expectedMtimeMs`; stage, commit and discard update state; illegal actions make no
+  request; the recent list cap.
+- Components, via SSR: the panel's buttons for each state; the `modified-staged` warning; the stale
+  banner has both buttons; no Discard for `untracked`.
+
+**B10. Verification.** `bun run test`, `bun run test:node`, `bun run typecheck` (backend and
+frontend), `bun run mcp:smoke`, and `bun run build:frontend`. Docker: copy the vault to a scratch
+folder and mount it in a throwaway container from the same image. Then check with curl: `content`
+bytes (CRLF), a stale PUT returns 409, a save returns `gitStatus`, stage and commit work, and the
+SPA is served at `/view?path=`. The real vault is only read, never written.
+
 ### C — Docker + Tailscale Service
 - A 3-stage Dockerfile on `oven/bun`; dev and prod compose files; the vault mounted read-write;
   SSH keys mounted read-only; `safe.directory` set in the entrypoint; the
@@ -292,3 +400,56 @@ No commits were made in the real vault.
 captured. Per-test timings showed the 12-way concurrent stage+commit test at about 4 s, against
 bun's 5 s default. Both runners now use a 30 s per-test timeout (`bun test --timeout 30000`,
 Vitest `testTimeout`). Since then, 3 out of 3 runs have been green on each runner.
+
+### B — Phase 3d UI (done 2026-12-22)
+
+Built as designed in §B0–B10. Routes `/view`, `/editor` and `/diff?path=…&mode=…` sit under a shell
+with the top nav, the recent-files sidebar and a slide-out browser. The store is Zustand with file,
+editor, git and UI slices. The git panel, the diff mode tabs and the stale notice are driven by the
+rules in `lib/git-rules.ts`, and the store checks the same rules before it sends a request.
+
+**Changes beyond the plan's list:**
+- `GET /api/vault/file` returns `content`, the raw text. The editor needs it, because frontmatter and
+  body can't round-trip. The mtime is read before the text, so a write during the read gives STALE on
+  the next save rather than a silent overwrite. The MCP output is unchanged (test added).
+- `docker/entrypoint.sh` now also sets `core.fileMode=false` through `GIT_CONFIG_*` env. Found while
+  verifying: a global setting loses to the vault's own `.git/config`, and Windows git writes
+  `filemode = true` there. In a scratch copy, every tracked file (436) showed as modified inside the
+  container. The production checkout (`VAULT_HOST_PATH`) already has `filemode = false`, so production
+  wasn't affected. The fix changes no file on disk.
+- The root `typecheck` script also runs the frontend typecheck, and `bun run test` includes
+  `frontend/src/__tests__/`.
+
+**Results (final code):**
+
+| Check | Result |
+|---|---|
+| `bun run test` (Bun) | 250 pass, 0 fail (192 backend + 3 new route tests + 55 frontend) |
+| `bun run test:node` (Vitest on Node) | 250 pass |
+| `bun run typecheck` (backend + frontend) | clean |
+| `bun run mcp:smoke` | exit 0, no tool errors |
+| `bun run build:frontend` | ok |
+| Mutation check | allowing commit from `modified-staged` makes 3 tests fail; restored |
+| Docker, scratch copy of the vault, same Dockerfile | 36/36 API checks: raw save keeps CRLF bytes; a stale mtime gives 409 and writes nothing; commit refused for modified and modified-staged; stage → commit → clean; discard refused for untracked; traversal, `.git` and `index.md` refused; SPA routes served; the bundle has the UI |
+| Docker, screenshots | `/view`, `/editor` and `/diff` (modified-staged) render correctly |
+
+The real vault was only read. Its commit count stayed at 47, with no test commits. Commits made in
+the scratch copy are authored `VaultView <vaultview@localhost>`, the no-identity fallback.
+
+**Not verified in a browser:** the interactive flows (Ctrl+S, the leave-with-unsaved-changes
+dialog, the stale modal buttons) are covered by store and markup tests and by the API checks, not by
+clicking through them. The screenshots show the static states.
+
+**Known limitations:**
+- Frontmatter warnings come only from a save response. `GET /file` doesn't return them, so a file
+  that was already non-compliant shows no banner until it is saved.
+- A file whose line endings are CRLF on disk while its index blob is LF shows as `modified` with an
+  empty diff under `core.autocrlf=true`. That is git's own behavior. It goes away after `git add`,
+  as the §A9 phantom note says. It is not in the UI's logic.
+- The diff view shows git's `diff --git` and `index` header lines.
+- The frontend bundle is about 1.27 MB, mostly highlight.js with every language registered. Limiting
+  the languages is a follow-up.
+
+**Deployment:** the running production container (`vaultview-vaultview-1`) still has the pre-3d
+image. It takes the new UI after `docker compose up -d --build`. That needs a commit first, so it is
+pending your go-ahead.

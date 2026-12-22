@@ -11,9 +11,9 @@
     "build": "tsc -p tsconfig.json",
     "build:frontend": "bun run --cwd frontend build",
     "start": "bun dist/src/index.js",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "bun test --timeout 30000 ./test",
-    "test:watch": "bun test --watch --timeout 30000 ./test",
+    "typecheck": "tsc -p tsconfig.json --noEmit && bun run --cwd frontend typecheck",
+    "test": "bun test --timeout 30000 ./test ./frontend/src/__tests__",
+    "test:watch": "bun test --watch --timeout 30000 ./test ./frontend/src/__tests__",
     "test:node": "vitest run",
     "mcp:smoke": "bun scripts/mcp-smoke-test.ts"
   },

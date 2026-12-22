@@ -29,6 +29,16 @@ describe("matchShortcut", () => {
     expect(matchShortcut(key("b", { metaKey: true }), mac)).toBe("toggleBrowser");
   });
 
+  it("Mod+K opens the palette and Mod+P opens it for files, also while typing", () => {
+    expect(matchShortcut(key("k", { ctrlKey: true }), pc)).toBe("openPalette");
+    expect(matchShortcut(key("k", { metaKey: true }), mac)).toBe("openPalette");
+    expect(matchShortcut(key("p", { ctrlKey: true }), pc)).toBe("quickOpen");
+    expect(matchShortcut(key("P", { metaKey: true }), mac)).toBe("quickOpen");
+    expect(matchShortcut(key("k", { ctrlKey: true }), { typing: true, mac: false })).toBe("openPalette");
+    expect(matchShortcut(key("p", { ctrlKey: true, shiftKey: true }), pc)).toBeNull();
+    expect(matchShortcut(key("k", { ctrlKey: true }), mac)).toBeNull();
+  });
+
   it("ignores the other platform's modifier and extra modifiers", () => {
     expect(matchShortcut(key("b", { ctrlKey: true }), mac)).toBeNull();
     expect(matchShortcut(key("b", { metaKey: true }), pc)).toBeNull();
@@ -64,9 +74,6 @@ describe("matchShortcut", () => {
     expect(matchShortcut(key("s", { ctrlKey: true }), pc)).toBeNull();
     expect(matchShortcut(key("F7"), pc)).toBeNull();
     expect(matchShortcut(key("Escape"), pc)).toBeNull();
-    // Reserved for the search palette (Phase 3l).
-    expect(matchShortcut(key("k", { ctrlKey: true }), pc)).toBeNull();
-    expect(matchShortcut(key("p", { ctrlKey: true }), pc)).toBeNull();
   });
 });
 
@@ -76,7 +83,7 @@ describe("SHORTCUTS", () => {
     expect(new Set(ids).size).toBe(ids.length);
     const commands = SHORTCUTS.flatMap((s) => (s.command ? [s.command] : []));
     expect(new Set(commands).size).toBe(commands.length);
-    expect(commands.sort()).toEqual(["goDiff", "goEditor", "goView", "toggleBrowser", "toggleShortcuts"]);
+    expect(commands.sort()).toEqual(["goDiff", "goEditor", "goView", "openPalette", "quickOpen", "toggleBrowser", "toggleShortcuts"]);
   });
 
   it("lists the keys that already exist (save, diff stepping, Escape)", () => {
@@ -96,7 +103,7 @@ describe("formatKeys", () => {
 
 describe("groupShortcuts", () => {
   it("groups in table order", () => {
-    expect(groupShortcuts().map(([g]) => g)).toEqual(["App", "File browser", "Editor", "Diff"]);
+    expect(groupShortcuts().map(([g]) => g)).toEqual(["App", "Search palette", "File browser", "Editor", "Diff"]);
     const app = groupShortcuts().find(([g]) => g === "App")![1];
     expect(app[0]!.id).toBe("toggle-browser");
   });

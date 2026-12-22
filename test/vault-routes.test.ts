@@ -25,6 +25,17 @@ describe("REST routes", () => {
     expect(names).toContain("00-Inbox");
   });
 
+  it("GET /api/vault/tree gives each file its mtimeMs, with or without git status", async () => {
+    for (const gitStatus of ["true", "false"]) {
+      const res = await request(app).get("/api/vault/tree").query({ gitStatus });
+      const inbox = res.body.find((n: { name: string }) => n.name === "00-Inbox");
+      const file = inbox.children.find((n: { type: string }) => n.type === "file");
+      expect(Number.isInteger(file.mtimeMs)).toBe(true);
+      expect(file.mtimeMs).toBeGreaterThan(Date.UTC(2020, 0, 1));
+      expect(inbox.mtimeMs).toBeUndefined();
+    }
+  });
+
   it("GET /api/vault/file reads a file with git status", async () => {
     const res = await request(app)
       .get("/api/vault/file")

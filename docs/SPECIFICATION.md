@@ -213,11 +213,11 @@ const RawSaveResult = z.object({
 
 ## 4. REST API
 
-All routes mounted under `/api/vault`. All request bodies/query params validated against the Zod schemas in §3; a validation failure returns `400` with the Zod error formatted as `{ error: string, issues: ZodIssue[] }`.
+Vault routes are mounted under `/api/vault`; the usage routes (§4.5) under `/api/usage`. All request bodies/query params validated against the Zod schemas in §3; a validation failure returns `400` with the Zod error formatted as `{ error: string, issues: ZodIssue[] }`.
 
 | Method | Path | Input | Output | Notes |
 |---|---|---|---|---|
-| `GET` | `/api/vault/tree` | `ListTreeQuery` (query): `ListTreeInput` plus optional `gitStatus=true\|false` | folder/file tree; each file annotated with git status unless `gitStatus=false` | Read-only, no auth needed for status. Hidden entries (names starting with `.`) are left out; they still open by path through `GET /file`. `gitStatus=false` skips the whole-vault status scan (~1.5 s in Docker): the browser shows the tree at once and adds dots from `GET /git/status`. |
+| `GET` | `/api/vault/tree` | `ListTreeQuery` (query): `ListTreeInput` plus optional `gitStatus=true\|false` | folder/file tree; each file annotated with git status unless `gitStatus=false`, and with `mtimeMs` (integer ms; REST only, the MCP tree has none) | Read-only, no auth needed for status. The mtimes come from one parallel stat pass after the walk (~90 ms for 400 files in Docker); the search palette uses them for its "modified" boost and "Changed this week". Hidden entries (names starting with `.`) are left out; they still open by path through `GET /file`. `gitStatus=false` skips the whole-vault status scan (~1.5 s in Docker): the browser shows the tree at once and adds dots from `GET /git/status`. |
 | `GET` | `/api/vault/file` | `ReadFileInput` (query) | `FileRecord` + `mtimeMs` + `content` | `404` if not found; `400` on path traversal (`..` segments, absolute paths escaping vault root) or a `.git` path. `mtimeMs` (integer ms) is what the editor sends back as `expectedMtimeMs`. `content` is the raw file text (frontmatter included, CRLF kept), which the editor edits and sends back as `content`. The mtime is read before the text, so a write during the read makes the next save return `409 STALE` rather than overwrite it. |
 | `POST` | `/api/vault/file` | `CreateFileInput` (body) | `FileRecord` (the written file) | `409` if the derived/overridden path already exists; `400` if `pathOverride` targets a reserved file or escapes the vault root; enforces §5's algorithm. |
 | `PUT` | `/api/vault/file` | `ReplaceFileInput` (body) | `FileRecord` | `404` if path doesn't exist (replace targets an existing file only — use `POST` to create); `400` if the new content's frontmatter fails validation or targets a reserved file; `422` if frontmatter is unparseable. |
@@ -302,6 +302,24 @@ The SPA owns these paths. The server serves `index.html` for them (§4, SPA fall
 | `/diff` | `path`, `mode=working\|staged` | Diff against HEAD, side by side (JetBrains-style) or unified (`mode` picks working tree or index); only the modes the file's state allows are offered. Fetched with `context=full` |
 
 Every page shows the file's git panel (stage, unstage, discard, commit). Commit is offered only for `staged` and `staged-new`, and discard only for `modified` and `modified-staged`. The UI rules are the same as the §4.2 operation rules. Untracked files never get a discard action. A warning is shown for `modified-staged`. The status badge is refreshed from each save and git response, and polled every 30 s while the tab is visible.
+
+Ctrl/⌘+K opens the search palette over any page (files and `>` commands), Ctrl/⌘+P opens it for files only. It has no route of its own; opening a file from it keeps the current page type (Ctrl/⌘+Enter: `/editor`).
+
+### 4.5 Usage routes (search palette ranking)
+
+How often Matt opens and edits each file, for the search palette (`docs/features/2026-12-22-search-palette-and-usage-ranking.md`). Only the browser UI calls these: agent writes (`PUT /api/vault/file`, MCP) never record usage, and there is no MCP tool. Stored with `bun:sqlite` (WAL) in `<DATA_DIR>/usage.sqlite`: a `usage` row per file (score, views, edits, last use) and an `events` log kept 90 days.
+
+| Method | Path | Input | Output | Notes |
+|---|---|---|---|---|
+| `POST` | `/api/usage/events` | body `{ path, kind: "view" \| "edit" }` | `{ path, score, lastAt }` | A view weighs 1, an edit 3. `score ← score·2^(−Δt/14 d) + weight`. A repeat of the same path and kind within 5 minutes is merged (no change). `400` bad body; `400 INVALID_PATH` traversal; `404 NOT_FOUND` if the file doesn't exist. |
+| `GET` | `/api/usage` | none | `{ now, files: [{ path, score, views, edits, lastAt, count30d, weeks }] }` | `score` is decayed to `now`. `count30d`: events in the last 30 days. `weeks`: events per week for the last 5 weeks, oldest first. |
+| `DELETE` | `/api/usage` | query `path` (optional) | `{ reset: n }` | Forgets one file (row and events), or everything when `path` is omitted. |
+
+All three return `503 USAGE_UNAVAILABLE` when the store can't open: not running on Bun (vitest under Node), or `DATA_DIR` inside the vault.
+
+**What counts (client rules, `frontend/src/lib/usage-intent.ts`).** An open from the palette or the Recent list counts as a view at once; any other open only after 10 s on the file. A successful editor save counts as an edit. Each kind counts at most once per visit.
+
+**Ranking (`frontend/src/lib/palette-model.ts`).** Results sort by match tier (0 exact name, 1 name prefix, 2 contiguous in the name, 3 contiguous in the path, 4 subsequence in the name, 5 subsequence in the path), then by rank = decayed usage score + a modified boost (`2·2^(−age/7 d)` from the tree's `mtimeMs`), then by match score. Usage never lifts a result into a better tier.
 
 ## 5. Metadata enforcement algorithm
 

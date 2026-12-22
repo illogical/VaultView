@@ -18,6 +18,7 @@ export function RecentFilesSidebar() {
           <li key={path}>
             <Link
               to={`/view?path=${encodeURIComponent(path)}`}
+              state={{ via: "recent" }}
               title={path}
               aria-current={path === current ? "page" : undefined}
               className={`flex items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-850 ${path === current ? "bg-select text-accent" : ""}`}

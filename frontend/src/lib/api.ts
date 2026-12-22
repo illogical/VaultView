@@ -7,6 +7,7 @@ import type {
   GitStatusEntry,
   RawSaveResult,
   TreeNode,
+  UsageListDto,
   VaultFile,
 } from "./types.js";
 
@@ -104,5 +105,19 @@ export const api = {
 
   commit(path: string, message: string): Promise<GitCommitResult> {
     return postJson<GitCommitResult>("/api/vault/git/commit", { path, message });
+  },
+
+  /** Usage for the search palette's ranking (SPECIFICATION.md §4.5). */
+  getUsage(): Promise<UsageListDto> {
+    return request<UsageListDto>("/api/usage");
+  },
+
+  recordUsage(path: string, kind: "view" | "edit"): Promise<{ path: string; score: number; lastAt: number }> {
+    return postJson("/api/usage/events", { path, kind });
+  },
+
+  /** One file's ranking, or all of them when `path` is omitted. */
+  resetUsage(path?: string): Promise<{ reset: number }> {
+    return request<{ reset: number }>(`/api/usage${path ? `?${query({ path })}` : ""}`, { method: "DELETE" });
   },
 };

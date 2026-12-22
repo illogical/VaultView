@@ -56,6 +56,8 @@ export const createEditorSlice: StateCreator<AppState, [], [], EditorSlice> = (s
           ? { ...s.statusByPath, [path]: result.gitStatus }
           : s.statusByPath,
       }));
+      // A save from the editor is Matt's use: it counts as an edit (once per visit).
+      get().noteSaved(path);
       // The save response carries the status. Refresh only if it was missing (git failed after the write).
       if (!result.gitStatus) await get().refreshStatus(path).catch(() => undefined);
       return true;

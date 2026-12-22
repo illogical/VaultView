@@ -2,8 +2,10 @@ import { useEffect } from "react";
 import { NavLink, Outlet, useBlocker, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { FileBrowserPanel } from "../doc/FileBrowserPanel.js";
 import { BottomBar } from "./BottomBar.js";
+import { SearchPalette } from "./SearchPalette.js";
 import { ShortcutsOverlay, currentPlatform } from "./ShortcutsOverlay.js";
 import { useAppShortcuts } from "./useAppShortcuts.js";
+import { useUsageTracking } from "./useUsageTracking.js";
 import { isMacPlatform } from "../../lib/shortcuts.js";
 import { RecentFilesSidebar } from "../doc/RecentFilesSidebar.js";
 import { selectIsDirty, useAppStore } from "../../store/index.js";
@@ -32,6 +34,7 @@ export function AppShell() {
   const toggleRecent = useAppStore((s) => s.toggleRecent);
 
   useAppShortcuts(search);
+  useUsageTracking(path);
   const mac = isMacPlatform(currentPlatform());
   const alt = mac ? "⌥" : "Alt+";
 
@@ -114,6 +117,7 @@ export function AppShell() {
       />
       <BottomBar path={path} />
       <ShortcutsOverlay />
+      <SearchPalette />
     </div>
   );
 }

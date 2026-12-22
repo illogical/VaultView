@@ -56,6 +56,7 @@ A dev-mode instance:
 - Frontend hot reload: Vite's dev server with polling (`VITE_USE_POLLING=true` → `server.watch.usePolling`).
 - Both poll because native filesystem events don't cross Windows Docker Desktop's bind-mount layer.
 - **One published port**: Vite's dev server, which proxies `/api` to the backend inside the same container. VaultView: Vite on **17114**; Express on 4000, which isn't published. The health check goes through the proxy, so it covers both servers.
+- **App state outside the vault**: a named volume `vaultview-data:/data` (`DATA_DIR=/data`) holds VaultView's own data (the search palette's `usage.sqlite`). It is not under the repo bind mount, so it never lands in the checkout; on the host, `DATA_DIR` defaults to `./data` (gitignored).
 - Vite's `allowedHosts` accepts `localhost`, `127.0.0.1` and the generic `.ts.net` suffix, plus names in `VAULTVIEW_ALLOWED_HOSTS` (`.env`). No tailnet name is committed. Vite's live-update websocket reuses the page's host and port, so it works through `tailscale serve` on 443 with no extra config.
 
 ## 4. Tailnet exposure *(standard)*
@@ -84,7 +85,17 @@ REST routes and MCP tools **must** call the same underlying service functions �
 /src/routes/vault-files.ts            REST wrapper over vault-file.service
 /src/routes/vault-git.ts              REST wrapper over vault-git.service
 /src/mcp/tools.ts                     MCP tool definitions, same services, Zod schemas
+/src/services/usage.service.ts        search-palette usage (bun:sqlite in DATA_DIR); UI-only, no MCP tool
+/src/routes/usage.ts                  REST wrapper over usage.service (/api/usage)
 ```
+
+### 5.2a Local state: the usage store
+
+The one thing VaultView stores itself: how often Matt opens and edits each file, to rank the search palette (`SPECIFICATION.md` §4.5). It is `bun:sqlite` (built into Bun, no dependency) in WAL mode at `<DATA_DIR>/usage.sqlite`. Rules:
+- **Never in the vault.** `ConfigService` refuses a `DATA_DIR` inside `VAULT_ROOT`.
+- **Human use only.** Events come from the browser UI; agent writes through REST or MCP never count. Recently modified files get a separate boost from the tree's mtime instead.
+- **Loaded lazily.** `bun:sqlite` is imported on first use, so the app still loads under Node (vitest), where the usage routes answer 503. Types come from a small `src/types/bun-sqlite.d.ts`, not a Bun types package.
+- **Self-limiting.** Scores decay (half-life 14 days), so the per-file table needs no trimming; the event log (sparkline, 30-day count) is pruned after 90 days.
 
 ### 5.3 Metadata enforcement
 

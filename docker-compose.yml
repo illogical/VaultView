@@ -29,6 +29,8 @@ services:
       VAULT_GIT_AUTHOR_NAME: ${VAULT_GIT_AUTHOR_NAME:-}
       VAULT_GIT_AUTHOR_EMAIL: ${VAULT_GIT_AUTHOR_EMAIL:-}
       VAULTVIEW_ALLOWED_HOSTS: ${VAULTVIEW_ALLOWED_HOSTS:-}
+      # VaultView's own state (search-palette usage, usage.sqlite), never in the vault.
+      DATA_DIR: /data
     # Install is a no-op when the lockfiles haven't changed, so a dependency
     # change needs only a restart, not a rebuild.
     command:
@@ -42,7 +44,10 @@ services:
       - frontend-node-modules:/app/frontend/node_modules
       # Host path to the vault checkout (git repo), read-write. Set in .env.
       - ${VAULT_HOST_PATH:?Set VAULT_HOST_PATH in .env to the vault checkout path}:/vault
+      # A named volume, not the repo bind mount, so it stays out of the checkout.
+      - vaultview-data:/data
 
 volumes:
   node-modules:
   frontend-node-modules:
+  vaultview-data:

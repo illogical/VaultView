@@ -59,22 +59,27 @@ export const createBrowserSlice: StateCreator<AppState, [], [], BrowserSlice> = 
 
   const revalidate = async () => {
     set({ browserRevalidating: true });
-    const [treeResult, scanResult] = await Promise.allSettled([
-      api.getTree(undefined, { gitStatus: false }),
-      api.getAllStatuses(),
-    ]);
+    // Compared as JSON (~80 KB, well under a millisecond) so an unchanged answer changes nothing.
+    // The tree is shown as soon as it arrives (about 0.5 s); the git scan (about 1.5 s) follows.
+    const treeRequest = api.getTree(undefined, { gitStatus: false }).then((tree) => {
+      const shown = get().browserTree;
+      if (!shown || JSON.stringify(tree) !== JSON.stringify(shown)) {
+        set({ browserTree: tree, browserTreeError: null });
+        persist();
+      } else if (get().browserTreeError) {
+        set({ browserTreeError: null });
+      }
+      return tree;
+    });
+    const [treeResult, scanResult] = await Promise.allSettled([treeRequest, api.getAllStatuses()]);
     const patch: Partial<AppState> = { browserRevalidating: false, browserFetchedAt: Date.now() };
     let failed = false;
-    // Compared as JSON (~80 KB, well under a millisecond) so an unchanged answer changes nothing.
-    const { browserTree: shownTree, browserScan: shownScan } = get();
+    const { browserScan: shownScan } = get();
 
-    if (treeResult.status === "fulfilled") {
-      if (!shownTree || JSON.stringify(treeResult.value) !== JSON.stringify(shownTree)) patch.browserTree = treeResult.value;
-      if (get().browserTreeError) patch.browserTreeError = null;
-    } else if (get().browserTree) {
-      failed = true; // keep showing the cache
-    } else {
-      patch.browserTreeError = messageOf(treeResult.reason);
+    // A tree that arrived was applied above; only a failure is handled here.
+    if (treeResult.status === "rejected") {
+      if (get().browserTree) failed = true; // keep showing the cache
+      else patch.browserTreeError = messageOf(treeResult.reason);
     }
 
     if (scanResult.status === "fulfilled") {
@@ -89,7 +94,7 @@ export const createBrowserSlice: StateCreator<AppState, [], [], BrowserSlice> = 
 
     if (failed !== get().browserRefreshFailed) patch.browserRefreshFailed = failed;
     set(patch);
-    if ("browserTree" in patch || "browserScan" in patch) persist();
+    if ("browserScan" in patch) persist();
   };
 
   return {

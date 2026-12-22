@@ -12,6 +12,7 @@ VaultView exists so that both humans and LLM agents can create and update vault 
 - Create a new markdown file, or fully replace an existing one, via REST API — the server enforces AgentVault's existing frontmatter/metadata standard.
 - Do the same operations via an **MCP server**, so agents can act on the vault as native tool calls instead of raw HTTP.
 - Edit files in the browser, using raw markdown with a live preview (`/editor`). Ctrl+S saves, and leaving with unsaved edits asks first. Saves are lenient: they warn about non-compliant frontmatter instead of blocking. If the file changed on disk since you opened it (for example in Obsidian), you can reload it or overwrite it.
+- Find any file fast with a Raycast / VS Code–style **search palette** (Ctrl/⌘+K; Ctrl/⌘+P for files only; `>` for commands). Fuzzy matching, results grouped by vault folder, a preview pane, and ranking by what you actually open and edit (fading over a couple of weeks), with a boost for files agents just wrote.
 - Stage, unstage, discard, and commit a file from the git panel on every page, with a diff view (`/diff`) that switches between the working tree and the index.
 - Run as a standalone Docker container, reachable over Tailscale as the Tailscale Service `vault` (`vault.<tailnet>.ts.net`). See "Deploying" below. The earlier HomeBase-adapter approach is retired.
 
@@ -26,6 +27,7 @@ Done:
 - 3d: the viewer, editor, and diff UI, ported in pattern from DevPlanner's Doc Manager. Routes `/view`, `/editor`, and `/diff`, a Zustand store, the git panel, the diff mode switcher, and recent files. Plan and design: [docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md](docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md) §B.
 - 3e: UI polish. The file browser moved to a bottom panel, the diff became a side-by-side viewer in JetBrains style, the markdown preview got real typography, and code blocks are highlighted by Shiki. Plan: [docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md](docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md).
 - 3k: keyboard shortcuts. The file browser works from the keyboard, with a focus ring, and a few app-wide keys switch views and toggle the browser. Press `?` for the list (see [Keyboard shortcuts](#keyboard-shortcuts)). Plan: [docs/features/2026-12-22-keyboard-shortcuts.md](docs/features/2026-12-22-keyboard-shortcuts.md).
+- 3l: the search palette and usage ranking. Usage is kept in `bun:sqlite` in VaultView's own data folder (`DATA_DIR`), never in the vault. Plan: [docs/features/2026-12-22-search-palette-and-usage-ranking.md](docs/features/2026-12-22-search-palette-and-usage-ranking.md).
 - 4: Docker.
 - 5: the standalone Tailscale Service. The production container is up; the remaining manual checks (reaching it from another device, reboot survival) are listed under Phase 5 in [docs/TASKS.md](docs/TASKS.md).
 
@@ -37,12 +39,16 @@ Press `?` anywhere outside a text field, or click the ? in the bottom bar, for t
 
 | Keys | Action |
 |---|---|
+| Ctrl+K | Search palette: files and commands (`>` lists only commands) |
+| Ctrl+P | Search palette, files only |
 | Ctrl+B | Open the file browser and focus it; press again to close it |
 | Alt+1 / Alt+2 / Alt+3 | View / Editor / Diff for the open file |
 | ? | Shortcuts overlay |
 | Esc | Close the overlay, a menu, or the file browser |
 | Ctrl+S | Save (Editor) |
 | F7 / Shift+F7 | Next / previous difference (Diff) |
+
+**In the search palette:** ↑ / ↓ move, Enter opens in the current page type, Ctrl+Enter opens in the Editor, Shift+Enter reveals the file in the browser, Ctrl+K shows actions for the selected file (including "Reset ranking"), Esc closes. An open from the palette or the Recent list counts toward ranking right away; any other open counts after 10 s, and a save counts as an edit (worth three views).
 
 **In the file browser:**
 - ↑ / ↓ move through a column. In a folder column, they open each folder as you go, as in Finder.
@@ -100,6 +106,8 @@ docker compose logs -f              # watch the backend restart and Vite hot-upd
 docker compose ps                   # should say (healthy)
 curl http://127.0.0.1:17114/api/health
 ```
+
+**App data.** VaultView's own state (the search palette's `usage.sqlite`) lives in the named volume `vaultview-data`, mounted at `/data` (`DATA_DIR`). It is never written into the vault, and a `DATA_DIR` inside the vault is refused at startup. On a host run, `DATA_DIR` defaults to `./data` (gitignored). To clear the rankings, run "Reset all rankings" from the palette (`>`), or `docker volume rm vaultview_vaultview-data` with the container stopped.
 
 **Commit author.** The container has no git identity. Commits made through VaultView use `VAULT_GIT_AUTHOR_NAME` / `VAULT_GIT_AUTHOR_EMAIL` from `.env` if set. Otherwise they use the vault's own git config, and failing that `VaultView <vaultview@localhost>`. See `docs/SPECIFICATION.md` §4.3.
 

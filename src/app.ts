@@ -4,6 +4,7 @@ import express, { type Express } from "express";
 import { config } from "./config/config.service.js";
 import { vaultFilesRouter } from "./routes/vault-files.js";
 import { vaultGitRouter } from "./routes/vault-git.js";
+import { usageRouter } from "./routes/usage.js";
 import { isGitUsable } from "./services/vault-git.service.js";
 
 export function createApp(): Express {
@@ -12,6 +13,7 @@ export function createApp(): Express {
 
   app.use("/api/vault", vaultFilesRouter);
   app.use("/api/vault/git", vaultGitRouter);
+  app.use("/api/usage", usageRouter);
 
   // "ok" only when the vault is reachable and git works against it; the
   // container healthcheck and Tailscale-side debugging both rely on this.

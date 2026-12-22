@@ -1,3 +1,6 @@
+import type { UsageEntry, UsageKind } from "../lib/frecency.js";
+import type { PaletteMode } from "../lib/palette-model.js";
+import type { Via } from "../lib/usage-intent.js";
 import type { FrontmatterWarning, GitStatus, TreeNode } from "../lib/types.js";
 
 export type LoadState = "idle" | "loading" | "ready" | "error";
@@ -109,4 +112,29 @@ export interface BrowserSlice {
   loadBrowser: (options?: { force?: boolean }) => Promise<void>;
 }
 
-export type AppState = FileSlice & EditorSlice & GitSlice & UiSlice & BrowserSlice;
+/** The search palette and the usage that ranks it (usage-slice.ts). */
+export interface UsageSlice {
+  /** By path. Scores are as of each entry's `scoreAt`. */
+  usage: Record<string, UsageEntry>;
+  usageFetchedAt: number | null;
+  /** The usage store answered with an error (503 off Bun); the palette still works, unranked. */
+  usageUnavailable: boolean;
+  paletteOpen: boolean;
+  paletteMode: PaletteMode;
+  /** Opens the palette in `mode`; called again in the same mode it closes. */
+  togglePalette: (mode: PaletteMode) => void;
+  closePalette: () => void;
+  /** Loads usage, at most once a minute unless forced. */
+  loadUsage: (options?: { force?: boolean }) => Promise<void>;
+  /** Records one event: the local map updates at once, the server in the background. */
+  recordUsage: (path: string, kind: UsageKind) => void;
+  resetUsage: (path?: string) => Promise<void>;
+  /** The open file changed (null: none). `via` says how it was reached (lib/usage-intent.ts). */
+  noteVisit: (path: string | null, via: Via) => void;
+  /** Called on a timer; counts the 10-second dwell. */
+  noteTick: () => void;
+  /** A successful editor save. */
+  noteSaved: (path: string) => void;
+}
+
+export type AppState = FileSlice & EditorSlice & GitSlice & UiSlice & BrowserSlice & UsageSlice;

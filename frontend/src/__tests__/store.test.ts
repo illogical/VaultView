@@ -110,7 +110,9 @@ describe("editing and saving", () => {
 
     expect(await state().save()).toBe(true);
 
-    expect(calls).toHaveLength(1);
+    // The save also counts as an edit for the search palette's ranking.
+    expect(calls.map((c) => `${c.method} ${c.url}`)).toEqual(["PUT /api/vault/file/raw", "POST /api/usage/events"]);
+    expect(calls[1]?.body).toEqual({ path: FILE, kind: "edit" });
     expect(calls[0]?.url).toBe("/api/vault/file/raw");
     expect(calls[0]?.body).toEqual({ path: FILE, content: "changed", expectedMtimeMs: 1000 });
     expect(state().file).toMatchObject({ content: "changed", mtimeMs: 2000, gitStatus: "modified" });
@@ -317,5 +319,71 @@ describe("recent files", () => {
     state().addRecent("00-Inbox/n5.md");
     expect(state().recent[0]).toBe("00-Inbox/n5.md");
     expect(state().recent.filter((p) => p === "00-Inbox/n5.md")).toHaveLength(1);
+  });
+});
+
+describe("usage and the palette", () => {
+  const usagePosts = () => calls.filter((c) => c.url === "/api/usage/events").map((c) => c.body);
+
+  beforeEach(() => {
+    respond = (call) => (call.url === "/api/usage/events" ? json(200, {}) : json(500, {}));
+    useAppStore.setState({ usage: {}, usageFetchedAt: null, usageUnavailable: false, paletteOpen: false, paletteMode: "all" });
+    state().noteVisit(null, "other");
+  });
+
+  it("a palette open counts at once and updates the local ranking", () => {
+    state().noteVisit("a.md", "palette");
+    expect(usagePosts()).toEqual([{ path: "a.md", kind: "view" }]);
+    expect(state().usage["a.md"]).toMatchObject({ views: 1, score: 1 });
+  });
+
+  it("any other open needs the 10-second dwell", () => {
+    const realNow = Date.now;
+    let now = 1_000_000;
+    Date.now = () => now;
+    try {
+      state().noteVisit("b.md", "other");
+      state().noteTick();
+      expect(usagePosts()).toEqual([]);
+      now += 10_000;
+      state().noteTick();
+      state().noteTick();
+      expect(usagePosts()).toEqual([{ path: "b.md", kind: "view" }]);
+    } finally {
+      Date.now = realNow;
+    }
+  });
+
+  it("loads usage with the server's clock and resets one file or all", async () => {
+    respond = (call) => {
+      if (call.method === "GET") {
+        return json(200, { now: 5000, files: [{ path: "a.md", score: 2, views: 2, edits: 0, lastAt: 4000, count30d: 2, weeks: [0, 0, 0, 0, 2] }, { path: "b.md", score: 1, views: 1, edits: 0, lastAt: 4000, count30d: 1, weeks: [0, 0, 0, 0, 1] }] });
+      }
+      return json(200, { reset: 1 });
+    };
+    await state().loadUsage({ force: true });
+    expect(state().usage["a.md"]).toMatchObject({ score: 2, scoreAt: 5000 });
+    await state().resetUsage("a.md");
+    expect(Object.keys(state().usage)).toEqual(["b.md"]);
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/usage?path=a.md" });
+    await state().resetUsage();
+    expect(state().usage).toEqual({});
+    expect(calls.at(-1)).toMatchObject({ method: "DELETE", url: "/api/usage" });
+  });
+
+  it("an unavailable usage store leaves the palette unranked", async () => {
+    respond = () => json(503, { error: "usage store needs Bun" });
+    await state().loadUsage({ force: true });
+    expect(state().usageUnavailable).toBe(true);
+    expect(state().usage).toEqual({});
+  });
+
+  it("toggles the palette per mode", () => {
+    state().togglePalette("all");
+    expect(state()).toMatchObject({ paletteOpen: true, paletteMode: "all" });
+    state().togglePalette("files");
+    expect(state()).toMatchObject({ paletteOpen: true, paletteMode: "files" });
+    state().togglePalette("files");
+    expect(state().paletteOpen).toBe(false);
   });
 });

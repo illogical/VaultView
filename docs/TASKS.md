@@ -138,14 +138,30 @@ Plan: `docs/features/2026-12-22-keyboard-shortcuts.md`.
 - [x] `ShortcutsOverlay` ("?" or the bottom bar's ? button); Escape closes the overlay, then the breadcrumb menu (now a capture-phase listener, so it no longer closes the panel), then the panel
 - [x] Tests: 42 unit, 11 DOM (`browser-keyboard.test.tsx`), 7 Playwright (`e2e/keyboard.spec.ts`); `support/dom.ts` `ensureDom()` and `support/screen.ts` so several DOM test files can share one process. 590 unit and 17 e2e tests pass; checked against the real vault (read-only) at 1600 and 760 px
 
-## Phase 3l — Search palette and usage ranking (planned, not started)
+## Phase 3l — Search palette and usage ranking (done 2026-12-22)
 
-Plan to come: `docs/features/2026-12-22-search-palette-and-usage-ranking.md`. Decisions so far (Matt, 2026-12-22):
-- A Raycast / VS Code–style fuzzy finder on Ctrl/⌘+K (and Ctrl/⌘+P for files only), with `>` commands from the `SHORTCUTS` table.
-- Results grouped by top-level vault folder, with 99-Archive always last, and file-type icons from VS Code.
-- Before you type: Frequent, Recent and Changed this week, with a preview pane.
-- Ranking: views count when opened with intent (from search or Recent, open for 10 s or more, or edited); edits count three times as much. The score halves every 14 days, with a separate boost for recently modified files. "Reset ranking" is in the palette's actions menu.
-- Usage is stored in `bun:sqlite` in VaultView's data folder, never in the vault.
+Plan: `docs/features/2026-12-22-search-palette-and-usage-ranking.md` (approved 2026-12-22). In brief: a fuzzy palette on Ctrl/⌘+K (files only on Ctrl/⌘+P) with `>` commands, results grouped by top-level folder (99-Archive last), and a preview pane. Ranking uses use that shows intent (an edit counts as three views, halving every 14 days), plus a boost for recently modified files. Usage is stored in `bun:sqlite` under DATA_DIR, never in the vault.
+
+Stage A (new files):
+- [x] Plan doc
+- [x] Mtime measurement in the container: a stat in the walk costs about 700 ms for 401 files; parallel async stats after the walk cost about 90 ms. So `mtimeMs` goes on the REST tree's file nodes.
+- [x] `lib/fuzzy.ts`, `frecency.ts`, `file-icons.ts`, `palette-model.ts`, `usage-intent.ts`, `vaultFilenameDisplay`, with unit tests
+- [x] `src/services/usage.service.ts` (WAL, `usage` + `events`, 5-minute merge, 90-day prune), `src/routes/usage.ts`, `src/schemas/usage.schemas.ts`, `src/types/bun-sqlite.d.ts`, with tests (they skip under Node/vitest)
+
+Stage B (shared files):
+- [x] `ConfigService.dataDir` (`DATA_DIR`), refused inside the vault; router mounted at `/api/usage`
+- [x] REST tree file nodes carry `mtimeMs`
+- [x] Shortcuts table: Mod+K / Mod+P and a "Search palette" group
+- [x] Compose `vaultview-data:/data` volume, `.gitignore` `data/`, e2e temp `DATA_DIR`
+- [x] Usage slice (load, record, reset, visit intent) and the palette state
+- [x] `SearchPalette` (results, preview, actions menu), `FileIcon`
+- [x] Wiring: app shortcuts, usage tracking in `AppShell`, Recent `via`, edit on save, BottomBar search hint
+- [x] DOM tests and e2e specs
+- [x] Docs: SPECIFICATION §4.5, ARCHITECTURE, DESIGN, README
+- [x] BottomBar breadcrumb wrapping at narrow widths (separate small fix): one line at any width, folders truncate first
+- [x] Extras: the tree shows before the git scan (`browser-slice.ts`), and a folder-path tier in the fuzzy matcher. Tests: `bun run test` 678 pass, `bun run test:e2e` 22 pass. Results are in the plan doc
+
+Later: a Recent/Frequent toggle in the sidebar; a frontmatter/tag index for `#tag` search; file icons in the browser's file column; usage following renames.
 
 ## Phase 4 — Docker dev/prod setup
 

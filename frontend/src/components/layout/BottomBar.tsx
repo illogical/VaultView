@@ -3,6 +3,8 @@ import { Link, useLocation } from "react-router-dom";
 import { GIT_STATE_LABEL, diffModesFor } from "../../lib/git-rules.js";
 import { useAppStore } from "../../store/index.js";
 import { GitStatusDot } from "../doc/GitStatusDot.js";
+import { isMacPlatform } from "../../lib/shortcuts.js";
+import { currentPlatform } from "./ShortcutsOverlay.js";
 
 const CRUMB = "rounded px-1 hover:bg-gray-850 hover:text-link";
 
@@ -17,6 +19,8 @@ export function BottomBar({ path }: { path: string | null }) {
   const toggleBrowser = useAppStore((s) => s.toggleBrowser);
   const openBrowserAt = useAppStore((s) => s.openBrowserAt);
   const toggleShortcuts = useAppStore((s) => s.toggleShortcuts);
+  const togglePalette = useAppStore((s) => s.togglePalette);
+  const searchKey = isMacPlatform(currentPlatform()) ? "⌘K" : "Ctrl+K";
   const state = useAppStore((s) => (path ? s.statusByPath[path] : undefined));
   const { pathname } = useLocation();
 
@@ -36,21 +40,27 @@ export function BottomBar({ path }: { path: string | null }) {
       onClick={onBarClick}
       className="relative flex h-9 shrink-0 cursor-pointer items-center gap-3 border-t border-line bg-bg-titlebar px-3 text-xs text-gray-400"
     >
-      <nav aria-label="Open file" className="z-10 flex min-w-0 items-center gap-0.5 font-mono">
-        <button type="button" onClick={() => openBrowserAt("")} className={CRUMB}>
+      {/* One line at any width: names break at hyphens otherwise. Folders truncate first, then the filename. */}
+      <nav aria-label="Open file" className="z-10 flex min-w-0 items-center gap-0.5 overflow-hidden whitespace-nowrap font-mono">
+        <button type="button" onClick={() => openBrowserAt("")} className={`${CRUMB} shrink-0`}>
           AgentVault
         </button>
         {folders.map((segment, i) => (
-          <span key={`${segment}-${i}`} className="flex items-center gap-0.5">
-            <span className="text-gray-600">/</span>
-            <button type="button" onClick={() => openBrowserAt(folders.slice(0, i + 1).join("/"))} className={CRUMB}>
+          <span key={`${segment}-${i}`} className="flex min-w-0 items-center gap-0.5">
+            <span className="shrink-0 text-gray-600">/</span>
+            <button
+              type="button"
+              onClick={() => openBrowserAt(folders.slice(0, i + 1).join("/"))}
+              title={folders.slice(0, i + 1).join("/")}
+              className={`${CRUMB} min-w-[1.5rem] truncate`}
+            >
               {segment}
             </button>
           </span>
         ))}
         {path && filename && (
-          <span className="flex min-w-0 items-center gap-0.5">
-            <span className="text-gray-600">/</span>
+          <span className="flex min-w-0 shrink-[0.25] items-center gap-0.5">
+            <span className="shrink-0 text-gray-600">/</span>
             <Link to={`/view?path=${encodeURIComponent(path)}`} title={path} className={`${CRUMB} truncate text-gray-200`}>
               {filename}
             </Link>
@@ -91,6 +101,19 @@ export function BottomBar({ path }: { path: string | null }) {
             </span>
           </>
         )}
+        <button
+          type="button"
+          onClick={() => togglePalette("all")}
+          aria-label="Search files and commands"
+          title={`Search files and commands (${searchKey})`}
+          className="focus-ring flex items-center gap-1.5 rounded px-1.5 py-0.5 text-gray-500 hover:bg-gray-850 hover:text-gray-200"
+        >
+          <svg className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="7" />
+            <path strokeLinecap="round" d="m20 20-3.5-3.5" />
+          </svg>
+          <kbd className="font-mono text-[11px]">{searchKey}</kbd>
+        </button>
         <button
           type="button"
           onClick={toggleShortcuts}

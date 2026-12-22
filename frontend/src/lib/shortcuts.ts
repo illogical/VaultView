@@ -6,9 +6,9 @@
  * file browser) and is listed so the overlay is complete.
  */
 
-export type CommandId = "toggleBrowser" | "goView" | "goEditor" | "goDiff" | "toggleShortcuts";
+export type CommandId = "toggleBrowser" | "goView" | "goEditor" | "goDiff" | "toggleShortcuts" | "openPalette" | "quickOpen";
 
-export type ShortcutGroup = "App" | "File browser" | "Editor" | "Diff";
+export type ShortcutGroup = "App" | "Search palette" | "File browser" | "Editor" | "Diff";
 
 /** Key tokens: `Mod` is ⌘ on a Mac and Ctrl elsewhere; `/` separates alternatives in one label. */
 export type KeyToken = "Mod" | "Alt" | "Shift" | (string & {});
@@ -26,11 +26,20 @@ export interface Shortcut {
 
 export const SHORTCUTS: readonly Shortcut[] = [
   { id: "toggle-browser", group: "App", keys: [["Mod", "B"]], description: "Show or focus the file browser; again to hide it", command: "toggleBrowser", whileTyping: true },
+  { id: "palette", group: "App", keys: [["Mod", "K"]], description: "Search files and commands", command: "openPalette", whileTyping: true },
+  { id: "quick-open", group: "App", keys: [["Mod", "P"]], description: "Open a file by name", command: "quickOpen", whileTyping: true },
   { id: "go-view", group: "App", keys: [["Alt", "1"]], description: "View", command: "goView", whileTyping: true },
   { id: "go-editor", group: "App", keys: [["Alt", "2"]], description: "Editor", command: "goEditor", whileTyping: true },
   { id: "go-diff", group: "App", keys: [["Alt", "3"]], description: "Diff", command: "goDiff", whileTyping: true },
   { id: "shortcuts", group: "App", keys: [["?"]], description: "Show these shortcuts", command: "toggleShortcuts" },
   { id: "close", group: "App", keys: [["Esc"]], description: "Close this overlay, a menu, or the file browser" },
+
+  { id: "palette-move", group: "Search palette", keys: [["↑"], ["↓"]], description: "Previous or next result" },
+  { id: "palette-open", group: "Search palette", keys: [["Enter"]], description: "Open in the current page type" },
+  { id: "palette-editor", group: "Search palette", keys: [["Mod", "Enter"]], description: "Open in the Editor" },
+  { id: "palette-reveal", group: "Search palette", keys: [["Shift", "Enter"]], description: "Reveal in the file browser" },
+  { id: "palette-actions", group: "Search palette", keys: [["Mod", "K"]], description: "Actions for the selected file" },
+  { id: "palette-commands", group: "Search palette", keys: [[">"]], description: "Type first to list commands" },
 
   { id: "browser-move", group: "File browser", keys: [["↑"], ["↓"]], description: "Previous or next item (in a folder column, opens it)" },
   { id: "browser-ends", group: "File browser", keys: [["Home"], ["End"]], description: "First or last item" },
@@ -71,7 +80,12 @@ function commandFor(e: KeyLike, mac: boolean): CommandId | null {
   const otherMod = mac ? e.ctrlKey : e.metaKey;
   if (otherMod) return null;
 
-  if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "b") return "toggleBrowser";
+  if (mod && !e.altKey && !e.shiftKey) {
+    const key = e.key.toLowerCase();
+    if (key === "b") return "toggleBrowser";
+    if (key === "k") return "openPalette";
+    if (key === "p") return "quickOpen";
+  }
   // By physical key: Option+1 on a Mac reports key "¡".
   if (e.altKey && !mod && !e.shiftKey) {
     if (e.code === "Digit1") return "goView";

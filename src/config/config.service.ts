@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { isAbsolute, relative, resolve, sep } from "node:path";
 import dotenv from "dotenv";
 
 /**
@@ -41,6 +41,13 @@ export class ConfigService {
    * In dev, Vite serves the frontend instead and this directory is absent.
    */
   frontendDist = resolve(process.cwd(), "frontend/dist");
+
+  /**
+   * VaultView's own state (the search palette's usage ranking, usage.sqlite),
+   * never inside the vault. Docker sets DATA_DIR=/data on a named volume;
+   * on the host it defaults to ./data (gitignored).
+   */
+  dataDir = resolve(process.cwd(), "data");
 
   private loaded = false;
 
@@ -84,6 +91,13 @@ export class ConfigService {
     }
     if (process.env["FRONTEND_DIST"]) {
       this.frontendDist = resolve(process.env["FRONTEND_DIST"]);
+    }
+    if (process.env["DATA_DIR"]) {
+      this.dataDir = resolve(process.env["DATA_DIR"]);
+    }
+    const rel = relative(this.vaultRoot, this.dataDir);
+    if (rel === "" || (!isAbsolute(rel) && rel !== ".." && !rel.startsWith(`..${sep}`))) {
+      throw new Error(`DATA_DIR must be outside the vault (VAULT_ROOT): ${this.dataDir}`);
     }
 
     this.loaded = true;

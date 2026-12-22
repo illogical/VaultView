@@ -32,6 +32,9 @@ playwright-report/
 frontend/dist/
 frontend/.vite/
 
+# VaultView's own state on host runs (DATA_DIR default; usage.sqlite)
+data/
+
 # Misc
 *.tsbuildinfo
 .cache/

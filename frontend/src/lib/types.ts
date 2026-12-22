@@ -10,6 +10,8 @@ export interface TreeNode {
   type: "file" | "folder";
   children?: TreeNode[];
   gitStatus?: GitStatus;
+  /** Files only, from the REST tree (whole milliseconds). The search palette's "modified" boost. */
+  mtimeMs?: number;
 }
 
 export interface FrontmatterWarning {
@@ -48,6 +50,22 @@ export interface GitOpResult {
 export interface GitCommitResult extends GitOpResult {
   commit: string;
   message: string;
+}
+
+/** One file in GET /api/usage (SPECIFICATION.md §4.5). `score` is decayed to the response's `now`. */
+export interface UsageFileDto {
+  path: string;
+  score: number;
+  views: number;
+  edits: number;
+  lastAt: number;
+  count30d: number;
+  weeks: number[];
+}
+
+export interface UsageListDto {
+  now: number;
+  files: UsageFileDto[];
 }
 
 /** PUT /api/vault/file/raw response (SPECIFICATION.md §3 RawSaveResult). */

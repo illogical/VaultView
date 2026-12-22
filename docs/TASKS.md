@@ -40,20 +40,49 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 - [x] Tool descriptions state the metadata-enforcement behavior explicitly (`SPECIFICATION.md` §6)
 - [x] Smoke-test via an MCP client (manual or scripted) exercising each tool once against `/test/fixtures/` — `scripts/mcp-smoke-test.ts` (`npm run mcp:smoke`)
 
+> **Plan for 3b, 3c, 3d, the revised Phase 4, and Phase 5:** `docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md`. HomeBase is retired, so the HomeBase adapter phase is dropped.
+
+## Phase 3b — Bun runtime migration
+
+- [ ] `bun install` at the root and in `frontend/`; commit `bun.lock`; remove the `package-lock.json` files
+- [ ] Scripts: `bun --watch src/dev.ts` replaces nodemon + tsx, and `bun scripts/mcp-smoke-test.ts`; update `engines`
+- [ ] `bun run test` and `bun run mcp:smoke` pass with no code changes
+- [ ] Measure idle and under-load RSS, Node vs Bun, and record the numbers in the plan doc
+- [ ] No Bun-only APIs in `/src` (portability rule, `ARCHITECTURE.md` §1)
+
+## Phase 3c — Editor + git write operations (backend)
+
+- [ ] `vault-git.service.ts`: single-file stage, unstage, discard and commit; `staged-new` and modified-staged states; staged (HEAD→index) diff
+- [ ] `POST /api/vault/git/{stage,unstage,discard,commit}` routes and Zod schemas
+- [ ] `PUT /api/vault/file/raw`: lenient save (traversal and reserved-file guards, `frontmatterWarnings[]`, optional `expectedMtime` → 409)
+- [ ] Tests for all of the above; `SPECIFICATION.md` updated
+
+## Phase 3d — Viewer / Editor / Diff UI (port of DevPlanner Doc Manager)
+
+- [ ] Routing for `/view`, `/editor` and `/diff?path=…`, plus a top nav
+- [ ] Zustand store (file, git and UI slices)
+- [ ] Editor: raw text with live preview, unsaved-changes guard, Ctrl+S, frontmatter-warning banner
+- [ ] Git commit panel (stage, unstage, discard, commit) and a diff mode switcher (working vs HEAD, staged vs HEAD)
+- [ ] Recent-files sidebar
+
 ## Phase 4 — Docker dev/prod setup
 
-- [ ] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) per `ARCHITECTURE.md` §3
-- [ ] `docker-compose.dev.yml`: bind-mounted repo, named `node_modules` volume, nodemon (`--legacy-watch`) backend, Vite (`CHOKIDAR_USEPOLLING=true`) frontend
+- [ ] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3
+- [ ] `docker-compose.dev.yml`: bind-mounted repo, named `node_modules` volume, `bun --watch` backend (nodemon `--legacy-watch` fallback), Vite (`CHOKIDAR_USEPOLLING=true`) frontend
+- [ ] Port DevPlanner's `core.fileMode` / `core.autocrlf` git overrides for Windows Docker (DevPlanner commit `318ea95`)
 - [ ] `docker-compose.yml`: production, `runtime` stage image, no bind mounts
 - [ ] Mount AgentVault path as a workspace volume (read-write), analogous to DevPlanner's `DEVPLANNER_WORKSPACE`
 - [ ] Mount host SSH agent/keys read-only; container entrypoint runs `git config --global --add safe.directory <mounted-repo-path>` before any git command (handoff §3, §7)
 - [ ] Manual verification: `docker compose -f docker-compose.dev.yml up`, confirm hot reload on both backend and frontend, confirm `git status`/`git diff` work inside the container against the mounted vault
 
-## Phase 5 — HomeBase adapter
+## Phase 5 — Standalone Tailscale Service (replaces the retired HomeBase adapter)
 
-- [ ] Adapter module implementing `CreateHostedApplication` per `SPECIFICATION.md` §7 — `router` (the Phase 1–3 Express router), `staticAssets` (built frontend, SPA fallback), `getStatus()`, optional `initialize()`/`getActiveWork()`
-- [ ] `getStatus()` reports `"ready"` once vault path is reachable and `git` is usable, `"degraded"` otherwise
-- [ ] Manual verification: build the adapter, confirm it loads under a local HomeBase `ApplicationHost` instance (or the HomeBase test fixture pattern) without errors
+- [ ] `tailscale/tailscale` sidecar in compose: tagged auth key, `TS_SERVE_CONFIG`, advertises `svc:vaultview`; the app publishes no LAN ports
+- [ ] Production server serves the built frontend as a SPA from the same Express app
+- [ ] Health endpoint (vault reachable, `git` usable) for the container healthcheck
+- [ ] Tailnet policy file updated (`tagOwners`, `autoApprovers.services`, grants) and returned to Matt to apply
+- [ ] Manual verification: open `https://vaultview.<tailnet>.ts.net/view?path=…` from another tailnet device
+- [ ] Follow-up: point DevPlanner `ARTIFACT_BASE_URL` and the agent/Scribe links at the new host
 
 ## Phase 6 — Agent skill(s)
 
@@ -66,4 +95,4 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 - WebSocket-based live tree/status updates — Phase 2+ intent, not MVP (`ARCHITECTURE.md` §6)
 - Diff/patch-based editing — revisit only if full-replace proves insufficient
 - LMApi/Ollama-driven auto-tagging — Phase 2+ intent, not MVP
-- Registering VaultView in HomeBase's `config/homebase.json` — manual follow-up on Matt's side, not a checklist item here
+- ~~Registering VaultView in HomeBase's `config/homebase.json`~~ — dropped; HomeBase is retired (2026-12-21)

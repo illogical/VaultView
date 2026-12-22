@@ -1,15 +1,17 @@
 # Architecture
 
-This document has two audiences: it defines **VaultView's** architecture concretely, and it doubles as a **standard for future HomeBase-family sibling projects** — copy and adapt it rather than starting from a blank page. Sections marked *(standard)* apply to any new sibling project; sections marked *(VaultView-specific)* apply to this project only.
+This document has two audiences: it defines **VaultView's** architecture concretely, and it doubles as a **standard for future sibling projects** — copy and adapt it rather than starting from a blank page. Sections marked *(standard)* apply to any new sibling project; sections marked *(VaultView-specific)* apply to this project only.
+
+> **2026-12-21 change:** HomeBase is being retired. VaultView now runs on **Bun** and ships as a **standalone Docker container exposed as a Tailscale Service** instead of as a HomeBase adapter. See `docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md` for the reasoning.
 
 ## 1. Tech baseline *(standard)*
 
-Match HomeBase's current versions unless there's a specific reason to diverge:
+Use these versions unless there's a specific reason to diverge:
 
 | Concern | Choice |
 |---|---|
-| Runtime | Node.js ≥24 |
-| Package manager | npm (with committed `package-lock.json`) |
+| Runtime | Bun (latest 1.x). Source stays Node-compatible: no Bun-only APIs (`Bun.serve`, `Bun.file`, `bun:sqlite`, `Bun.$`) in `/src`, so moving back to Node stays cheap |
+| Package manager | Bun (with committed `bun.lock`) |
 | Language | TypeScript ^7.0.2, strict mode (`exactOptionalPropertyTypes`, `noUncheckedIndexedAccess`, `noImplicitOverride`, `noUnusedLocals`, `noUnusedParameters`, `verbatimModuleSyntax`) |
 | Backend framework | Express ^5.2.1 |
 | Frontend framework | React ^19.2.8 + Vite ^8.2.1 |
@@ -38,24 +40,27 @@ Backend and frontend are separate `package.json`s (not npm workspaces), matching
 ## 3. Docker dev/prod pattern *(standard)*
 
 Three-stage `Dockerfile`:
-- **`build`**: `npm ci`, compile backend (`tsc`) and frontend (`vite build`) into `dist/`.
-- **`dev`**: `npm ci` only, no bundling — source is bind-mounted at runtime, watchers do the compiling.
-- **`runtime`**: `npm ci --omit=dev`, copies the `build` stage's `dist/`, no dev tooling.
+Base image: `oven/bun`.
+- **`build`**: `bun install --frozen-lockfile`, compile backend (`tsc`) and frontend (`vite build`) into `dist/`.
+- **`dev`**: `bun install --frozen-lockfile` only, no bundling — source is bind-mounted at runtime, watchers do the compiling.
+- **`runtime`**: `bun install --frozen-lockfile --production`, copies the `build` stage's `dist/`, no dev tooling.
 
 `docker-compose.dev.yml`:
 - Bind-mounts the full repo (`.:/app`); a **named volume** for `node_modules` so the bind mount doesn't shadow container-installed deps.
-- Backend hot reload: `nodemon --legacy-watch --watch src --ext ts,json --exec 'node --import tsx src/dev.ts'`.
+- Backend hot reload: `bun --watch src/dev.ts`. If file-change events don't come through the Windows bind mount, fall back to `nodemon --legacy-watch --watch src --ext ts,json --exec 'bun src/dev.ts'`.
 - Frontend hot reload: Vite dev server with `CHOKIDAR_USEPOLLING=true`.
 - Both use polling because native filesystem-event watching is unreliable through Windows Docker Desktop's bind-mount layer.
 
 `docker-compose.yml` (production): rebuild-to-deploy, no bind mounts, `runtime` stage image.
 
-## 4. Sibling-app integration with HomeBase *(standard)*
+## 4. Tailnet exposure *(standard)*
 
-- Register in HomeBase's `config/homebase.json` (`id`, `repoPath` relative to the workspace root, `adapterPath`, `enabled`, optional `adapterConfig`) — this is a manual step on the HomeBase side after the new project exists and runs (see the handoff's §8 follow-ups for VaultView specifically).
-- HomeBase's `scripts/installSiblingDeps.mjs` runs `npm install --no-package-lock` in each enabled sibling's `repoPath` — no extra work required in the sibling repo itself beyond having a normal `package.json`.
-- A named `<project>-node-modules` volume is mounted at `/workspace/<AppName>/node_modules` in HomeBase's compose files to prevent the bind mount from polluting the container's installed deps.
-- **Tailnet exposure**: HomeBase publishes the container port to `127.0.0.1` only (never LAN-exposed); a host-level Tailscale Serve process proxies `https://home.<tailnet>.ts.net` (or a sub-path/sub-host) to that loopback port. Tailscale itself runs on the host, not inside any container.
+Each app is its own Docker Compose project with a **Tailscale sidecar** (`tailscale/tailscale`). HomeBase is not involved.
+- The sidecar joins the tailnet with a **tagged** auth key (e.g. `tag:vaultview`) and advertises a **Tailscale Service** (`svc:<app>`) via `TS_SERVE_CONFIG`, proxying HTTPS to the app container over the compose network.
+- The app container publishes no LAN ports. Tailscale state is kept in a named volume.
+- Access control lives in the tailnet policy file: `tagOwners`, `autoApprovers.services`, and grants that limit who can reach the service.
+
+*(Retired 2026-12-21: the HomeBase `config/homebase.json` registry and in-process adapter model.)*
 
 ## 5. VaultView-specific architecture
 

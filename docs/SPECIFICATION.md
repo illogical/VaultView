@@ -211,7 +211,9 @@ Implemented in `vault-file.service.ts`, called by both the REST routes and the M
 
 MCP tool descriptions (the text an agent sees when deciding whether to call the tool) should state the metadata-enforcement behavior explicitly — e.g. `vault_create_file`'s description should say it validates tags against a controlled vocabulary and will reject unknown tags, so an agent doesn't need to trial-and-error discover this.
 
-## 7. HomeBase adapter contract
+## 7. HomeBase adapter contract (retired 2026-12-21)
+
+> **Retired:** HomeBase is being retired, so VaultView will not ship this adapter. It deploys as a standalone container and Tailscale Service instead (`docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md`). The contract below is kept for history only.
 
 Per handoff §5.6, VaultView exports a default factory matching HomeBase's `CreateHostedApplication` contract (`c:\LocalDev\Projects\HomeBase\src\contracts\hostedApplication.ts`):
 

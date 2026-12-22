@@ -1,4 +1,4 @@
-import type { FrontmatterWarning, GitStatus } from "../lib/types.js";
+import type { FrontmatterWarning, GitStatus, TreeNode } from "../lib/types.js";
 
 export type LoadState = "idle" | "loading" | "ready" | "error";
 
@@ -82,4 +82,22 @@ export interface UiSlice {
   removeRecent: (path: string) => void;
 }
 
-export type AppState = FileSlice & EditorSlice & GitSlice & UiSlice;
+/** The file browser's cached tree and git scan (browser-slice.ts). */
+export interface BrowserSlice {
+  /** The vault tree without dot-entries; null until first loaded (or read from the cache). */
+  browserTree: TreeNode[] | null;
+  /** Non-clean files from the last whole-vault scan; a path not listed is clean. null = not scanned yet. */
+  browserScan: Record<string, GitStatus> | null;
+  /** The tree failed to load and there is no cache to show. */
+  browserTreeError: string | null;
+  /** The scan failed and there is no cached scan. */
+  browserScanFailed: boolean;
+  /** A background revalidation failed; the cache is still shown. */
+  browserRefreshFailed: boolean;
+  browserRevalidating: boolean;
+  browserFetchedAt: number | null;
+  /** Revalidates in the background; skipped within 10 s of the last one unless forced. Concurrent calls share one request. */
+  loadBrowser: (options?: { force?: boolean }) => Promise<void>;
+}
+
+export type AppState = FileSlice & EditorSlice & GitSlice & UiSlice & BrowserSlice;

@@ -1,0 +1,114 @@
+import type { StateCreator } from "zustand";
+import { api, messageOf } from "../lib/api.js";
+import type { GitStatus, TreeNode } from "../lib/types.js";
+import type { AppState, BrowserSlice } from "./types.js";
+
+/**
+ * The file browser's tree and git scan, cached so the panel opens at once
+ * (docs/features/2026-12-22-folder-column-chain-and-tree-cache.md). The cache
+ * is shown first and revalidated in the background; state changes only when
+ * the server's answer differs from what is shown.
+ */
+
+export const BROWSER_CACHE_KEY = "vaultview.browserCache.v1";
+/** A revalidation this soon after the last one is skipped, unless forced. */
+export const REVALIDATE_INTERVAL_MS = 10_000;
+
+interface BrowserCache {
+  tree: TreeNode[];
+  scan: Record<string, GitStatus> | null;
+}
+
+function isTree(value: unknown): value is TreeNode[] {
+  return (
+    Array.isArray(value) &&
+    value.every((n) => typeof n === "object" && n !== null && typeof n.name === "string" && typeof n.path === "string")
+  );
+}
+
+/** The stored cache, or null when missing or malformed (a stale shape is never trusted). */
+export function loadBrowserCache(): BrowserCache | null {
+  try {
+    const raw = globalThis.localStorage?.getItem(BROWSER_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { tree?: unknown; scan?: unknown };
+    if (!isTree(parsed.tree)) return null;
+    const scan = parsed.scan && typeof parsed.scan === "object" ? (parsed.scan as Record<string, GitStatus>) : null;
+    return { tree: parsed.tree, scan };
+  } catch {
+    return null;
+  }
+}
+
+function saveBrowserCache(cache: BrowserCache): void {
+  try {
+    globalThis.localStorage?.setItem(BROWSER_CACHE_KEY, JSON.stringify(cache));
+  } catch {
+    // Best effort: quota or private mode leaves the cache session-only.
+  }
+}
+
+export const createBrowserSlice: StateCreator<AppState, [], [], BrowserSlice> = (set, get) => {
+  const cached = loadBrowserCache();
+  let inFlight: Promise<void> | null = null;
+
+  const persist = () => {
+    const { browserTree, browserScan } = get();
+    if (browserTree) saveBrowserCache({ tree: browserTree, scan: browserScan });
+  };
+
+  const revalidate = async () => {
+    set({ browserRevalidating: true });
+    const [treeResult, scanResult] = await Promise.allSettled([
+      api.getTree(undefined, { gitStatus: false }),
+      api.getAllStatuses(),
+    ]);
+    const patch: Partial<AppState> = { browserRevalidating: false, browserFetchedAt: Date.now() };
+    let failed = false;
+    // Compared as JSON (~80 KB, well under a millisecond) so an unchanged answer changes nothing.
+    const { browserTree: shownTree, browserScan: shownScan } = get();
+
+    if (treeResult.status === "fulfilled") {
+      if (!shownTree || JSON.stringify(treeResult.value) !== JSON.stringify(shownTree)) patch.browserTree = treeResult.value;
+      if (get().browserTreeError) patch.browserTreeError = null;
+    } else if (get().browserTree) {
+      failed = true; // keep showing the cache
+    } else {
+      patch.browserTreeError = messageOf(treeResult.reason);
+    }
+
+    if (scanResult.status === "fulfilled") {
+      const scan = Object.fromEntries(scanResult.value.map((e) => [e.path, e.status]));
+      if (!shownScan || JSON.stringify(scan) !== JSON.stringify(shownScan)) patch.browserScan = scan;
+      if (get().browserScanFailed) patch.browserScanFailed = false;
+    } else if (get().browserScan) {
+      failed = true;
+    } else {
+      patch.browserScanFailed = true;
+    }
+
+    if (failed !== get().browserRefreshFailed) patch.browserRefreshFailed = failed;
+    set(patch);
+    if ("browserTree" in patch || "browserScan" in patch) persist();
+  };
+
+  return {
+    browserTree: cached?.tree ?? null,
+    browserScan: cached?.scan ?? null,
+    browserTreeError: null,
+    browserScanFailed: false,
+    browserRefreshFailed: false,
+    browserRevalidating: false,
+    browserFetchedAt: null,
+
+    loadBrowser: (options = {}) => {
+      if (inFlight) return inFlight;
+      const last = get().browserFetchedAt;
+      if (!options.force && last !== null && Date.now() - last < REVALIDATE_INTERVAL_MS) return Promise.resolve();
+      inFlight = revalidate().finally(() => {
+        inFlight = null;
+      });
+      return inFlight;
+    },
+  };
+};

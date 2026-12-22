@@ -5,6 +5,7 @@ import { createEditorSlice } from "./editor-slice.js";
 import { createFileSlice } from "./file-slice.js";
 import { createGitSlice } from "./git-slice.js";
 import { createUiSlice } from "./ui-slice.js";
+import { createBrowserSlice } from "./browser-slice.js";
 
 export type { AppState, DiffLayout } from "./types.js";
 export { BROWSER_MIN_HEIGHT } from "./ui-slice.js";
@@ -14,6 +15,7 @@ export const useAppStore = create<AppState>()((...args) => ({
   ...createEditorSlice(...args),
   ...createGitSlice(...args),
   ...createUiSlice(...args),
+  ...createBrowserSlice(...args),
 }));
 
 /** True when the open file's buffer has unsaved edits. */

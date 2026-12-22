@@ -303,3 +303,88 @@ body {
     rgba(255, 255, 255, 0.035) 5px 6px
   );
 }
+
+/* ─── Motion (docs/features/2026-12-22-folder-column-chain-and-tree-cache.md) ─
+   Small and quick: columns slide in, rows and git dots fade in, the first-load
+   skeleton shimmers, a background refresh slides a thin bar. All of it is off
+   under prefers-reduced-motion. */
+
+@theme {
+  --animate-column-in: column-in 150ms ease-out both;
+  --animate-row-in: fade-in 150ms ease-out both;
+  --animate-dot-in: fade-in 200ms ease-out both;
+
+  @keyframes column-in {
+    from {
+      opacity: 0;
+      transform: translateX(-6px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+}
+
+.skeleton-bar {
+  background: linear-gradient(
+    90deg,
+    var(--color-gray-850) 0%,
+    var(--color-gray-850) 35%,
+    var(--color-gray-750) 50%,
+    var(--color-gray-850) 65%,
+    var(--color-gray-850) 100%
+  );
+  background-size: 300% 100%;
+  opacity: 0.55;
+  animation: skeleton-shimmer 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+.indeterminate-bar {
+  animation: indeterminate 1.2s ease-in-out infinite;
+}
+
+@keyframes indeterminate {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-column-in,
+  .animate-row-in,
+  .animate-dot-in {
+    animation: none;
+  }
+  .skeleton-bar {
+    animation: none;
+    background: var(--color-gray-850);
+  }
+  /* A static bar still says "refreshing". */
+  .indeterminate-bar {
+    animation: none;
+    width: 100%;
+    opacity: 0.5;
+  }
+}

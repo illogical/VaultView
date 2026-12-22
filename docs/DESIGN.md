@@ -98,7 +98,23 @@ These map naturally onto AgentVault's OKF `status` values (`draft`/`stable`/`dep
 
 These are proven UI patterns from DevPlanner's SourceManager worth reimplementing (not copy-pasting — DevPlanner is a separate private repo) in any project that browses/previews markdown:
 
-- **3-column file browser**: folder column → file column → breadcrumb, each independently scrollable, clicking a folder narrows the file column.
+- **Folder column chain** (VaultView, 2026-12-22; replaced the single folder column; `FolderChain.tsx`, `lib/column-layout.ts`):
+  - **Columns.** The root column is always open. Then comes one column per level of the open path that has subfolders, then the files.
+  - **Folder rows.** Each column marks the next folder on the path with the accent left border. Rows show the direct file count and a `›` when the folder has subfolders.
+  - **Widths.** A column sizes to its longest name, between 10rem and 18rem, and longer names truncate with the full name in the tooltip. The files column keeps at least 18rem.
+  - **When the row is too narrow:**
+    1. Columns shrink toward 10rem.
+    2. Then middle ancestors collapse to 2rem rails, shallowest first. A rail shows the selected folder's name vertically, and a click reopens it until the next navigation.
+    3. Then the row scrolls sideways, with the root pinned (sticky, with a soft right shadow) and the deepest column scrolled into view.
+    The root and the column beside the files never collapse.
+  - **Breadcrumb.** One line, chevron separators, the current folder in primary text. Past 4 levels, the middle collapses into a "…" menu.
+- **Loading and motion** (subtle, quick, off under `prefers-reduced-motion`):
+  - **Cached content.** Show cached data at once, and revalidate in the background (stale-while-revalidate).
+  - **First load, nothing cached:** a skeleton shaped like the real layout, with a slow 1.6 s shimmer (`.skeleton-bar`). Never plain "Loading…" text.
+  - **Background refresh:** a 2px indeterminate accent bar along a header's bottom edge (`.indeterminate-bar`). It appears only after 300 ms, so quick refreshes never flash.
+  - **A failed refresh while cached data shows:** a muted "Couldn't refresh". The red error is only for when nothing can be shown.
+  - **Pending git status:** a faint ring, which the real dot replaces with a 200 ms fade.
+  - **New content:** columns fade and slide in 6px (150 ms), and rows fade in (150 ms).
 - **Bottom file-browser panel** (DevPlanner's layout): a panel above a bottom bar, so the folder and file columns get the full window width and the page keeps its own. The bar shows the open file's breadcrumb and git state, and a chevron slides the panel up or down. VaultView's panel can also be resized by dragging its top edge, and its open state and height persist. Files are listed in as many columns as fit, as date stamp plus title (`parseVaultFilename`).
 - **Markdown preview pane**: custom heading colors, styled blockquotes, syntax-highlighted code blocks, readable line length (don't let prose stretch full-width on wide screens).
 - **Git status dot**: small colored circle badge next to a filename, using the git status colors in §1.

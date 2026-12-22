@@ -16,13 +16,15 @@ interface Props {
 export function FileColumn({ files, selectedPath, onSelect }: Props) {
   return (
     <div className="min-w-0 flex-1 overflow-y-auto">
-      <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">Files</div>
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(24rem,1fr))] gap-x-2 px-1 pb-2">
+      <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wide text-gray-500">
+        Files{files.length > 0 && <span className="ml-1.5 font-mono font-normal normal-case text-gray-600">{files.length}</span>}
+      </div>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(18rem,1fr))] gap-x-2 px-1 pb-2">
         {files.map((file) => {
           const { title, stamp } = parseVaultFilename(file.name);
           const selected = selectedPath === file.path;
           return (
-            <li key={file.path} className="min-w-0">
+            <li key={file.path} className="animate-row-in min-w-0">
               <button
                 type="button"
                 onClick={() => onSelect(file)}
@@ -32,14 +34,19 @@ export function FileColumn({ files, selectedPath, onSelect }: Props) {
                   selected ? "border-accent bg-select text-accent" : "border-transparent text-gray-300"
                 }`}
               >
-                {file.gitStatus ? <GitStatusDot status={file.gitStatus} /> : <span className="h-2 w-2 shrink-0" aria-hidden="true" />}
+                {file.gitStatus ? (
+                  <GitStatusDot status={file.gitStatus} />
+                ) : (
+                  // Git status not known yet: a faint ring the real dot replaces.
+                  <span className="h-2 w-2 shrink-0 rounded-full border border-gray-700" aria-hidden="true" />
+                )}
                 {stamp && <span className="shrink-0 font-mono text-xs text-gray-500">{stamp}</span>}
                 <span className="truncate">{title}</span>
               </button>
             </li>
           );
         })}
-        {files.length === 0 && <li className="px-2 py-1 text-sm text-gray-600">No files</li>}
+        {files.length === 0 && <li className="px-2 py-1 text-sm text-gray-600">No files here</li>}
       </ul>
     </div>
   );

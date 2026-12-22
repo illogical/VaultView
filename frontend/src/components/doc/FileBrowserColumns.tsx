@@ -1,10 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import type { GitStatus, TreeNode } from "../../lib/types.js";
-import { api, messageOf } from "../../lib/api.js";
 import { useAppStore } from "../../store/index.js";
-import { FolderColumn } from "./FolderColumn.js";
-import { FileColumn } from "./FileColumn.js";
+import { BrowserSkeleton } from "./BrowserSkeleton.js";
 import { FileBreadcrumb } from "./FileBreadcrumb.js";
+import { FileColumn } from "./FileColumn.js";
+import { FolderChain } from "./FolderChain.js";
 
 function findChildren(tree: TreeNode[], segments: string[]): TreeNode[] | null {
   let level = tree;
@@ -20,14 +20,14 @@ function findChildren(tree: TreeNode[], segments: string[]): TreeNode[] | null {
  * A file's dot, newest known state first: a store entry (from a save or git
  * action), then the whole-vault scan, which lists only non-clean files, so a
  * path it doesn't list is clean. Undefined while the scan is still pending:
- * no dot rather than a wrong "clean".
+ * a faint ring rather than a wrong "clean".
  */
 export function resolveDotStatus(
   path: string,
   statusByPath: Record<string, GitStatus>,
-  scan: ReadonlyMap<string, GitStatus> | null,
+  scan: Readonly<Record<string, GitStatus>> | null,
 ): GitStatus | undefined {
-  return statusByPath[path] ?? scan?.get(path) ?? (scan ? "clean" : undefined);
+  return statusByPath[path] ?? scan?.[path] ?? (scan ? "clean" : undefined);
 }
 
 interface FileBrowserColumnsProps {
@@ -37,54 +37,28 @@ interface FileBrowserColumnsProps {
   /** The open file, highlighted when it's in this folder. */
   selectedPath: string | null;
   onOpenFile: (path: string) => void;
-  /** Bump to fetch the tree again. */
-  reloadKey?: number;
 }
 
 /**
- * Folder → file columns. The tree comes first, without git status (in Docker
- * the status scan takes ~1.5 s), and the dots fill in when the scan returns
- * (docs/features/2026-12-22-fast-tree-and-hidden-entries.md).
+ * The browser's body. The tree and git scan live in the store (browser-slice),
+ * cached across panel opens and reloads: what is cached shows at once and is
+ * revalidated in the background on open and on window focus
+ * (docs/features/2026-12-22-folder-column-chain-and-tree-cache.md).
  */
-export function FileBrowserColumns({ folder, onFolderChange, selectedPath, onOpenFile, reloadKey = 0 }: FileBrowserColumnsProps) {
-  const [tree, setTree] = useState<TreeNode[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [scan, setScan] = useState<Map<string, GitStatus> | null>(null);
-  const [scanFailed, setScanFailed] = useState(false);
+export function FileBrowserColumns({ folder, onFolderChange, selectedPath, onOpenFile }: FileBrowserColumnsProps) {
+  const tree = useAppStore((s) => s.browserTree);
+  const scan = useAppStore((s) => s.browserScan);
+  const error = useAppStore((s) => s.browserTreeError);
+  const scanFailed = useAppStore((s) => s.browserScanFailed);
   const statusByPath = useAppStore((s) => s.statusByPath);
+  const loadBrowser = useAppStore((s) => s.loadBrowser);
 
   useEffect(() => {
-    let active = true;
-    // Aborting on cleanup matters in dev: StrictMode mounts effects twice, and
-    // Chrome queues an identical GET behind one still in flight, so a dropped
-    // request would delay the real one by a whole status scan.
-    const controller = new AbortController();
-    const { signal } = controller;
-    api
-      .getTree(undefined, { gitStatus: false, signal })
-      .then((t) => {
-        if (!active) return;
-        setTree(t);
-        setError(null);
-      })
-      .catch((err: unknown) => {
-        if (active) setError(messageOf(err));
-      });
-    api
-      .getAllStatuses({ signal })
-      .then((entries) => {
-        if (!active) return;
-        setScan(new Map(entries.map((e) => [e.path, e.status])));
-        setScanFailed(false);
-      })
-      .catch(() => {
-        if (active) setScanFailed(true);
-      });
-    return () => {
-      active = false;
-      controller.abort();
-    };
-  }, [reloadKey]);
+    void loadBrowser();
+    const onFocus = () => void loadBrowser();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [loadBrowser]);
 
   return (
     <FileBrowserColumnsView
@@ -101,7 +75,7 @@ export function FileBrowserColumns({ folder, onFolderChange, selectedPath, onOpe
 }
 
 export interface FileBrowserColumnsViewProps {
-  /** null while loading. */
+  /** null while nothing is loaded or cached. */
   tree: TreeNode[] | null;
   error: string | null;
   /** The git status scan failed; the tree still works. */
@@ -111,6 +85,8 @@ export interface FileBrowserColumnsViewProps {
   onFolderChange: (folder: string) => void;
   selectedPath: string | null;
   onOpenFile: (path: string) => void;
+  /** Fixed row width for static rendering and tests. */
+  containerWidth?: number;
 }
 
 export function FileBrowserColumnsView({
@@ -122,27 +98,23 @@ export function FileBrowserColumnsView({
   onFolderChange,
   selectedPath,
   onOpenFile,
+  containerWidth,
 }: FileBrowserColumnsViewProps) {
   const segments = useMemo(() => (folder ? folder.split("/") : []), [folder]);
+  // A folder that no longer exists (renamed, or a stale saved choice) shows the root instead.
+  const found = tree ? findChildren(tree, segments) : null;
+  const shownSegments = useMemo(() => (found ? segments : []), [found, segments]);
 
   if (!tree) {
     return (
       <div className="flex h-full flex-col">
         <FileBreadcrumb segments={[]} onNavigate={() => undefined} />
-        {error ? (
-          <div className="px-4 py-2 text-sm text-red-400">{error}</div>
-        ) : (
-          <p className="px-4 py-2 text-sm text-gray-500">Loading…</p>
-        )}
+        {error ? <div className="px-4 py-2 text-sm text-red-400">{error}</div> : <BrowserSkeleton />}
       </div>
     );
   }
 
-  // A folder that no longer exists (renamed, or a stale saved choice) shows the root instead.
-  const found = findChildren(tree, segments);
   const currentNodes = found ?? tree;
-  const shownSegments = found ? segments : [];
-  const folders = currentNodes.filter((n) => n.type === "folder");
   const files = currentNodes
     .filter((n) => n.type === "file")
     .map((n) => {
@@ -153,16 +125,14 @@ export function FileBrowserColumnsView({
   return (
     <div className="flex h-full flex-col">
       <FileBreadcrumb segments={shownSegments} onNavigate={(depth) => onFolderChange(shownSegments.slice(0, depth).join("/"))} />
-      {error && <div className="px-4 py-2 text-sm text-red-400">{error}</div>}
       {scanFailed && <div className="px-4 py-1 text-xs text-gray-500">Git status unavailable</div>}
-      <div className="flex min-h-0 flex-1">
-        <FolderColumn
-          folders={folders}
-          onOpen={(f) => onFolderChange([...shownSegments, f.name].join("/"))}
-          {...(shownSegments.length > 0 ? { onUp: () => onFolderChange(shownSegments.slice(0, -1).join("/")) } : {})}
-        />
-        <FileColumn files={files} selectedPath={selectedPath} onSelect={(file) => onOpenFile(file.path)} />
-      </div>
+      <FolderChain
+        tree={tree}
+        segments={shownSegments}
+        onNavigate={onFolderChange}
+        {...(containerWidth !== undefined ? { containerWidth } : {})}
+        files={<FileColumn files={files} selectedPath={selectedPath} onSelect={(file) => onOpenFile(file.path)} />}
+      />
     </div>
   );
 }

@@ -105,6 +105,17 @@ Plan: `docs/features/2026-12-22-code-file-viewing.md`. Build after Matt approves
 - [ ] View page: whole-file `CodeView` (Shiki, line numbers) for non-markdown files; Edit hidden (view-only)
 - [ ] Tests and SPECIFICATION.md
 
+## Phase 3i — Folder column chain, cached tree, loading states
+
+Plan: `docs/features/2026-12-22-folder-column-chain-and-tree-cache.md`.
+
+- [x] Column chain: root always open, a column per path level with subfolders, files last; "Up" and "No subfolders" removed; file counts and `›` on folder rows (2026-12-22)
+- [x] `planColumns` (`lib/column-layout.ts`): natural width → shrink to 10rem → middle ancestors to rails (shallowest first, click to reopen) → sideways scroll with the root pinned
+- [x] Breadcrumb: chevrons, current folder highlighted, "…" menu past 4 levels
+- [x] `browser-slice.ts`: tree and scan cached in the store and localStorage; stale-while-revalidate on open, Refresh and window focus (10 s throttle, shared request); unchanged answers change nothing; failed refresh keeps the cache with "Couldn't refresh"
+- [x] Skeleton with shimmer on first load only; delayed indeterminate bar while revalidating; pending dot ring with fade; column and row fade-ins; all off under reduced motion
+- [x] Tests: layout, cache slice, chain/rails/skeleton static renders (327 pass). Checked in Chromium at 2484/1400/1000/900/700 px, reopen and reload (no skeleton), reduced motion
+
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK

@@ -9,6 +9,20 @@ function clampHeight(height: number): number {
   return Math.min(Math.max(height, BROWSER_MIN_HEIGHT), Math.round(window.innerHeight * MAX_SHARE));
 }
 
+/** True once `flag` has stayed on for `delayMs`, so quick work never flashes an indicator. */
+function useDelayedFlag(flag: boolean, delayMs: number): boolean {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (!flag) {
+      setShown(false);
+      return;
+    }
+    const timer = setTimeout(() => setShown(true), delayMs);
+    return () => clearTimeout(timer);
+  }, [flag, delayMs]);
+  return shown;
+}
+
 function dirname(path: string): string {
   const i = path.lastIndexOf("/");
   return i === -1 ? "" : path.slice(0, i);
@@ -34,8 +48,12 @@ export function FileBrowserPanel({ currentPath, onOpenFile }: FileBrowserPanelPr
   const browserFolder = useAppStore((s) => s.browserFolder);
   const setBrowserFolder = useAppStore((s) => s.setBrowserFolder);
 
+  const loadBrowser = useAppStore((s) => s.loadBrowser);
+  const revalidating = useAppStore((s) => s.browserRevalidating);
+  const refreshFailed = useAppStore((s) => s.browserRefreshFailed);
+  const showProgress = useDelayedFlag(revalidating, 300);
+
   const [dragHeight, setDragHeight] = useState<number | null>(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const drag = useRef<{ startY: number; startHeight: number } | null>(null);
   // Re-clamp when the window shrinks below the stored height.
   const [, setViewport] = useState(0);
@@ -98,12 +116,28 @@ export function FileBrowserPanel({ currentPath, onOpenFile }: FileBrowserPanelPr
         className="absolute inset-x-0 top-0 z-10 h-1.5 cursor-row-resize hover:bg-accent/40 active:bg-accent/60"
       />
       <div className="flex h-full flex-col" style={{ height }}>
-        <div className="flex items-center justify-between border-b border-line px-4 py-1.5">
+        <div className="relative flex items-center justify-between border-b border-line px-4 py-1.5">
           <span className="text-xs font-semibold uppercase tracking-wide text-gray-400">Vault files</span>
+          {/* Background refresh: a thin sliding bar along the header's bottom edge, only if it takes a while. */}
+          <div
+            className={`pointer-events-none absolute inset-x-0 -bottom-px h-0.5 overflow-hidden transition-opacity duration-300 motion-reduce:transition-none ${
+              showProgress ? "opacity-100" : "opacity-0"
+            }`}
+            role="progressbar"
+            aria-label="Refreshing vault files"
+            aria-hidden={!showProgress}
+          >
+            {showProgress && <div className="indeterminate-bar h-full w-1/3 bg-accent/60" />}
+          </div>
           <div className="flex items-center gap-1">
+            {refreshFailed && (
+              <span className="px-2 text-xs text-gray-500" title="Showing the last loaded tree">
+                Couldn't refresh
+              </span>
+            )}
             <button
               type="button"
-              onClick={() => setReloadKey((k) => k + 1)}
+              onClick={() => void loadBrowser({ force: true })}
               className="rounded px-2 py-0.5 text-xs text-gray-400 hover:bg-gray-850 hover:text-gray-200"
             >
               Refresh
@@ -125,7 +159,6 @@ export function FileBrowserPanel({ currentPath, onOpenFile }: FileBrowserPanelPr
               onFolderChange={setBrowserFolder}
               selectedPath={currentPath}
               onOpenFile={onOpenFile}
-              reloadKey={reloadKey}
             />
           )}
         </div>

@@ -53,11 +53,11 @@ Per handoff §5 item 1 — build as one feature, not browser-then-status-then-di
 
 ## Phase 3c — Editor + git write operations (backend)
 
-- [ ] Make git calls non-blocking: replace `spawnSync` with async `spawn` in `vault-git.service.ts` (today every file read blocks the event loop; ~22 rps on the real vault)
-- [ ] `vault-git.service.ts`: single-file stage, unstage, discard and commit; `staged-new` and modified-staged states; staged (HEAD→index) diff
-- [ ] `POST /api/vault/git/{stage,unstage,discard,commit}` routes and Zod schemas
-- [ ] `PUT /api/vault/file/raw`: lenient save (traversal and reserved-file guards, `frontmatterWarnings[]`, optional `expectedMtime` → 409)
-- [ ] Tests for all of the above; `SPECIFICATION.md` updated
+- [x] Make git calls non-blocking: replace `spawnSync` with async `spawn` in `vault-git.service.ts`, `await`ed through the routes, `/api/health` and `src/mcp/tools.ts` with contracts unchanged (2026-12-22: 22 → 70–79 rps on a scratch copy of the real vault, same 2,000-request/concurrency-20 load)
+- [x] `vault-git.service.ts`: single-file stage, unstage, discard and commit; `staged-new` and modified-staged states; staged (HEAD→index) diff. Also: status via `-z -uall` (fixes quoted space/non-ASCII paths and collapsed untracked folders), a doc-11 `trim()` regression test, `--literal-pathspecs`, ref validation, commit author resolution (`VAULT_GIT_AUTHOR_*`), a per-vault write lock plus `index.lock` retry (`test/vault-git.{parser,write}.test.ts`)
+- [x] `POST /api/vault/git/{stage,unstage,discard,commit}` routes and Zod schemas (`GitPathInput`, `GitCommitInput`, `GitDiffQuery` with `mode=staged`), shared error mapping (`src/routes/http-errors.ts`: 400/403/404/409/503) (`test/vault-git.routes.test.ts`)
+- [x] `PUT /api/vault/file/raw`: lenient save (traversal, `.git`, reserved-file and `.md`-only guards, `frontmatterWarnings[]`, optional `expectedMtimeMs` → 409 `STALE`, keeps the file's CRLF style); `GET /api/vault/file` returns `mtimeMs`; reserved-file check is now case-insensitive (`test/vault-raw-save.test.ts`)
+- [x] Tests for all of the above (192 tests, passing under `bun test` and under Vitest on Node); `SPECIFICATION.md` §3, §4 (+ §4.1 error codes, §4.2 state model, §4.3 commit author), §5 (raw save algorithm) and §6 (REST-only surface) updated; `mcp:smoke` now exits non-zero if any tool errors
 
 ## Phase 3d — Viewer / Editor / Diff UI (port of DevPlanner Doc Manager)
 

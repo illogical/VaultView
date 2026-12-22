@@ -15,9 +15,9 @@ export function createApp(): Express {
 
   // "ok" only when the vault is reachable and git works against it; the
   // container healthcheck and Tailscale-side debugging both rely on this.
-  app.get("/api/health", (_req, res) => {
+  app.get("/api/health", async (_req, res) => {
     const vaultReachable = existsSync(config.vaultRoot);
-    const gitUsable = vaultReachable && isGitUsable(config.vaultRoot);
+    const gitUsable = vaultReachable && (await isGitUsable(config.vaultRoot));
     const ok = vaultReachable && gitUsable;
     res.status(ok ? 200 : 503).json({ status: ok ? "ok" : "degraded", vaultReachable, gitUsable });
   });

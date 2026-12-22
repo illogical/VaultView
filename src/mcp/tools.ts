@@ -102,7 +102,7 @@ export function registerVaultTools(server: McpServer): void {
     },
     async (input) => {
       try {
-        return jsonResult(getGitStatus(config.vaultRoot, input.path));
+        return jsonResult(await getGitStatus(config.vaultRoot, input.path));
       } catch (err) {
         return errorResult(err);
       }
@@ -117,7 +117,7 @@ export function registerVaultTools(server: McpServer): void {
     },
     async (input) => {
       try {
-        return jsonResult(getGitDiff(config.vaultRoot, input.path, input.ref));
+        return jsonResult(await getGitDiff(config.vaultRoot, input.path, input.ref));
       } catch (err) {
         return errorResult(err);
       }

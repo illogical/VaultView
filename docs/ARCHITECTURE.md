@@ -75,7 +75,7 @@ REST routes and MCP tools **must** call the same underlying service functions �
 
 ```
 /src/services/vault-file.service.ts   read/list/create/replace files; enforces metadata rules
-/src/services/vault-git.service.ts    status/diff/show via spawnSync('git', ...)
+/src/services/vault-git.service.ts    status/diff + single-file stage/unstage/discard/commit via async spawn('git', ...)
 /src/routes/vault-files.ts            REST wrapper over vault-file.service
 /src/routes/vault-git.ts              REST wrapper over vault-git.service
 /src/mcp/tools.ts                     MCP tool definitions, same services, Zod schemas
@@ -93,7 +93,7 @@ On replace, it accepts full file content (per the full-replace-only decision) an
 
 ### 5.4 Git integration
 
-`vault-git.service.ts` shells to the local `git` CLI via `spawnSync`, following DevPlanner's proven pattern (`git status --porcelain=v1` for status; `git diff`/`git show` for the compare view) — implemented fresh for this project, not copied from DevPlanner's source.
+`vault-git.service.ts` shells to the local `git` CLI via async `child_process.spawn` (never a synchronous call, which blocks the event loop; a test scans `/src` for one), following DevPlanner's proven pattern (`git status --porcelain=v1 -z --untracked-files=all` for status; `git diff` for the compare view; `git add`/`restore`/`commit --only` for single-file writes, serialized per vault). Implemented fresh for this project, not copied from DevPlanner's source. Contracts and state model: `SPECIFICATION.md` §4.1–§4.3.
 
 - **Status** needs no credentials.
 - **Diff/compare against a remote ref, fetch, or pull** needs git credentials. In Docker, mount the host's SSH agent socket and/or `~/.ssh` read-only, and run `git config --global --add safe.directory <mounted-repo-path>` in the container entrypoint before any git command executes (bind-mounted repos owned by a different UID than the container user otherwise fail git's ownership check).

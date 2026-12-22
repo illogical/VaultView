@@ -6,7 +6,7 @@ tags: [Plan, Software, API]
 status: draft
 owner: "Matt / Agent"
 created: 2026-12-21
-updated: 2026-12-21
+updated: 2026-12-22
 ---
 
 # VaultView: Bun runtime, editor + git UI, standalone deploy
@@ -61,6 +61,128 @@ VaultView as its own Docker container on a Tailscale Service.
   `expectedMtime` and returns 409 if the file changed since load, which guards against concurrent
   Obsidian edits.
 - Zod schemas, tests, and the matching `SPECIFICATION.md` updates.
+
+#### A — detailed design (Phase 3c, written 2026-12-22 before implementation)
+
+**A1. Non-blocking git.** `runGit` becomes `async` over `child_process.spawn` (stdin ignored,
+stdout collected as `Buffer`s and decoded once, so multi-byte UTF-8 split across chunks is safe).
+Every git call also gets `--literal-pathspecs` (a path such as `*.md` or `:(top)` is a literal file
+name, not a glob or pathspec magic) and `GIT_TERMINAL_PROMPT=0`. Read-only commands run with
+`GIT_OPTIONAL_LOCKS=0`, so `git status` never takes `index.lock` and can't contend with a write.
+`getGitStatus`, `getGitDiff` and `isGitUsable` return Promises; the routes, `/api/health` and
+`src/mcp/tools.ts` `await` them. REST/MCP request and response shapes are unchanged.
+
+**A2. Status parsing.** We use `git status --porcelain=v1 -z --untracked-files=all`. A probe on git
+2.52 showed that plain v1 quotes paths with spaces (`"a b.md"`), octal-escapes non-ASCII
+(`"caf\303\251.md"`) and collapses a new untracked folder to `new dir/`. The existing parser
+returned all three wrong. `-z` removes quoting, and `-uall` lists files inside untracked folders.
+The parser is a pure exported function, `parsePorcelainZ`, that reads the two-character XY code by
+position and never trims a record. That is the DevPlanner doc-11 regression: `trim()` on
+` M file` dropped the leading space and turned "modified" into "staged". Renames and copies consume
+the extra NUL-separated source path.
+
+**A3. State model** (DevPlanner's final semantics). There is a single shared `GitState` enum:
+`clean | modified | staged | staged-new | modified-staged | untracked`.
+
+| XY | State |
+|---|---|
+| `??` | `untracked` |
+| X ≠ space and Y ≠ space (e.g. `MM`, `AM`, `AD`) | `modified-staged` |
+| `A ` | `staged-new` |
+| other X ≠ space, Y = space | `staged` |
+| X = space, Y ≠ space | `modified` |
+
+`GitStatusEntry.status` and `FileRecord.gitStatus` gain the two new values. This is additive: agents
+that call `vault_git_status` may now see `staged-new` or `modified-staged`. The frontend `GitStatus`
+type and the dot's color/label maps are extended to match. That is only a type fix so the existing
+dot keeps rendering. The UI itself stays in 3d.
+
+**A4. Path rules for every git route.** A shared `resolveGitPath` resolves through
+`resolveVaultPath` (traversal → 400), then rejects the vault root itself and any `.git` segment
+(case-insensitive) → 400. It returns the normalized POSIX path that is passed to git and echoed in
+responses. Reserved files: `discard` refuses `index.md`/`log.md` with 403 because it rewrites file
+content. `stage`, `unstage` and `commit` are allowed, because they record content that some other
+process wrote and never change it; otherwise a changed `index.md` could never be committed from the
+UI. If git reports `pathspec … did not match`, the route returns 404.
+
+**A5. Write operations** (single file, all serialized, see A7):
+
+| Op | Allowed from | Command | Result |
+|---|---|---|---|
+| stage | any (idempotent) | `git add -- p` | untracked → staged-new, modified → staged, modified-staged → staged/staged-new |
+| unstage | any (idempotent) | `git restore --staged -- p`; if HEAD doesn't resolve, `git rm --cached -q -- p` | staged → modified, staged-new → untracked, modified-staged → modified (working tree kept) |
+| discard | `modified`, `modified-staged` only | `git restore --worktree -- p` | modified → clean, modified-staged → staged/staged-new |
+| commit | `staged`, `staged-new` only | `git commit --only -m msg -- p` | → clean; other staged files stay staged |
+
+- `discard` on an `untracked` file is **refused** (409 `UNTRACKED`), not deleted. An untracked note
+  has no committed copy, so deleting it could not be undone, and the vault holds hand-written notes.
+  `discard` on `clean`/`staged`/`staged-new` → 409 `NOTHING_TO_DISCARD`.
+- `commit` on `clean`/`modified`/`untracked` → 409 `NOTHING_STAGED`. On `modified-staged` → 409
+  `UNSTAGED_CHANGES`, the same rule DevPlanner's panel enforces (doc 11, bug 2), now enforced in the
+  backend too. Because the state must be `staged`/`staged-new`, the working tree equals the index for
+  `p`, so `--only` commits exactly the staged content and doesn't touch anything else in the index.
+- The message is trimmed and must be non-empty (Zod, 400). Responses are `{ path, state }`. Commit
+  also returns `commit` (full SHA) and `message`. State errors are
+  `409 { error, code, path, state }`.
+
+**A6. Commit author.** The production container has no git identity. Each of name and email is
+resolved independently, in this order:
+1. `VAULT_GIT_AUTHOR_NAME` / `VAULT_GIT_AUTHOR_EMAIL` (ConfigService, from env or `.env`)
+2. the vault's effective git config (`git config --get user.name|user.email`), so a dev run on the
+   host commits as the developer
+3. the defaults `VaultView` / `vaultview@localhost`
+
+The result is passed to `git commit` as `GIT_AUTHOR_*` and `GIT_COMMITTER_*` env vars. Nothing is
+written to any git config.
+
+**A7. Concurrency.** `withVaultWriteLock(vaultRoot, fn)` is a per-vault promise-chain mutex keyed by
+the resolved root, lowercased on win32. It wraps the entire read-state → git → read-state sequence
+of stage, unstage, discard and commit, plus the raw save's mtime check and write, so a precondition
+can't go stale mid-operation. A failed operation releases the lock. Different vaults don't block
+each other. The mutex only covers this process. If another process (Obsidian Git, a host terminal)
+holds `index.lock`, a write retries with backoff (about 1.5 s total), then returns
+`503 { code: "GIT_LOCKED" }` with `Retry-After: 1`.
+
+**A8. Staged diff and ref safety.** `GET /api/vault/git/diff` accepts an optional
+`mode=working|staged` (REST-only extension, `GitDiffQuery`; the MCP `GitDiffInput` is unchanged).
+`staged` runs `git diff --cached <ref>` (HEAD→index). The result echoes `mode`. All diffs pass
+`--no-color --no-ext-diff`, so the user's git config can't inject ANSI or an external tool. `ref`
+is currently placed before `--` without validation, so `ref=--output=/x` is option injection. It is
+now rejected if it starts with `-`, and must resolve via `rev-parse --verify --quiet <ref>^{commit}`.
+A bad ref returns 400 `INVALID_REF` (it used to return 500).
+
+**A9. `PUT /api/vault/file/raw`** (REST only; the strict `PUT /api/vault/file` and all MCP tools are
+unchanged). The body is `{ path, content, expectedMtimeMs? }`.
+- Guards: traversal and `.git` paths → 400, reserved file → 403, a non-`.md` target → 400 (the
+  editor never overwrites `.obsidian/*` or `.gitignore`), missing file → 404. Creating files stays
+  `POST`.
+- Under the vault lock, if `expectedMtimeMs` is given and differs from
+  `Math.floor(stat.mtimeMs)` → `409 { code: "STALE", currentMtimeMs }`, and nothing is written.
+- Writes `content` byte-for-byte. `updated` is not touched and line endings are not converted.
+- Returns `{ path, mtimeMs, gitStatus, frontmatterWarnings: [{ field, message }] }`.
+- Warnings come from `collectFrontmatterIssues`, the same checks the strict path runs (YAML parse,
+  non-empty `type`, tags in the vocabulary and 2–5 entries, `status`). The strict path now throws the
+  first issue from that list, with the same messages and status codes as before.
+- `GET /api/vault/file` gains `mtimeMs` (REST route only, so the MCP `vault_read_file` output is
+  unchanged), which gives the editor its `expectedMtimeMs`.
+
+**A10. Tests** (scratch vault only; `createTestVault` gains `autocrlf` and `identity` options and
+pins `core.autocrlf=false` by default, so the host's global config can't change results):
+- parser unit tests, including the leading-space regression
+- every state transition in A5
+- every refusal: commit with nothing staged, unstaged changes, discard on untracked, clean or
+  reserved files
+- paths with spaces and non-ASCII names; files inside a new untracked nested folder
+- traversal, `.git`, absolute paths and pathspec-glob attempts on every git route
+- CRLF with `core.autocrlf=true`, which must not show false "modified" after a rewrite, an LF save
+  or a stage/commit cycle
+- author resolution, all three tiers, with global git config isolated
+- concurrency: 12 parallel stages and commits, mixed parallel ops, mutex ordering, release on
+  failure, an external `index.lock` that clears (retry succeeds) and one that persists (503)
+- an event-loop test that fails under `spawnSync`, plus a source scan that forbids sync child-process
+  APIs in `src/`
+- route tests for every new endpoint and error code
+- raw-save tests: verbatim bytes, warnings, 409 on a stale mtime; the strict PUT is unchanged
 
 ### B — Frontend (port DevPlanner Doc Manager in pattern)
 - Routes `/view`, `/editor`, `/diff?path=…` (the same URL shape as VaultPad) and a top nav.
@@ -123,3 +245,50 @@ starts polling status.
   (only `index.md` was), and on Windows a lowercase-drive cwd made Vitest load `@vitest/runner`
   twice. Every suite was failing before the migration started.
 - No Bun-only APIs in `src/`. The built `dist/` still imports and runs on Node.
+
+### A — Phase 3c backend (done 2026-12-22)
+
+Implemented as designed in §A1–A10. Contracts are in `SPECIFICATION.md` §3, §4.1–4.3, §5 and §6.
+
+**Throughput.** The same load as 0b (2,000 GETs, concurrency 20, alternating tree/file) against a
+scratch copy of the real vault went from 22 rps to **70–79 rps**. Each request still spawns one
+`git status`, which is now the floor on Windows. The event loop is no longer blocked.
+
+**Found while building (fixed, with regression tests):**
+- Plain `--porcelain=v1` quoted paths with spaces, octal-escaped non-ASCII names, and collapsed new
+  untracked folders to `folder/`. The old parser therefore reported wrong paths and showed files in
+  new folders as clean. Fixed with `-z -uall`.
+- Diff `ref` was passed to git unvalidated before `--`, so `ref=--output=<file>` was option
+  injection. Fixed with ref validation; covered by a route test.
+- `GET /api/vault/file?path=.git/config` returned git internals. It now returns 400.
+- The reserved-file check was case-sensitive, but on Windows `INDEX.md` is `index.md`. It is now
+  case-insensitive.
+- Under `core.autocrlf=true`, an LF rewrite of a CRLF checkout is a phantom "modified" with an empty
+  diff that persists until `git add` (probed on git 2.52; pinned in a test). A browser textarea
+  always yields LF, so the raw save keeps the file's CRLF style (§A9, `SPECIFICATION.md` §5).
+- `mcp:smoke` exited 0 even when a tool errored. It now exits 1.
+
+**Lock check.** With `withVaultWriteLock` stubbed out, 3 concurrency tests fail. In one, 12
+overlapping single-file commits produced only 8 distinct commits even with the `index.lock` retry.
+The lock is what makes the operations safe.
+
+**Docker (tiny-tower).** `docker compose up -d --build`; the production container is healthy and its
+`git status` on the real vault is clean, matching the host. Write verification ran against a scratch
+copy of the vault, mounted into a throwaway container from the same image and entrypoint, with no
+git identity configured:
+- a raw save of LF text kept CRLF on disk
+- a stale `expectedMtimeMs` returned 409
+- working and staged diffs had no `^M`
+- `NOTHING_STAGED` before stage; then stage, commit and clean
+- a nested new folder with spaces was listed per file and went `staged-new` → clean
+- 8 overlapping stages, then 8 overlapping commits, produced 8 distinct commits
+- `fsck` was OK and no `index.lock` was left behind
+- every commit was authored `VaultView <vaultview@localhost>`
+- the host's Windows git showed the copy clean afterwards
+
+No commits were made in the real vault.
+
+**Test timeout.** One run out of about 13 failed a single test under `bun test`; that test wasn't
+captured. Per-test timings showed the 12-way concurrent stage+commit test at about 4 s, against
+bun's 5 s default. Both runners now use a 30 s per-test timeout (`bun test --timeout 30000`,
+Vitest `testTimeout`). Since then, 3 out of 3 runs have been green on each runner.

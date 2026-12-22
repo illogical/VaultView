@@ -16,6 +16,9 @@ services:
     environment:
       VAULT_ROOT: /vault
       VAULT_DEFAULT_OWNER: ${VAULT_DEFAULT_OWNER:-Matt / Agent}
+      # Commit identity; empty → falls back per SPECIFICATION.md §4.3.
+      VAULT_GIT_AUTHOR_NAME: ${VAULT_GIT_AUTHOR_NAME:-}
+      VAULT_GIT_AUTHOR_EMAIL: ${VAULT_GIT_AUTHOR_EMAIL:-}
     volumes:
       # Host path to the vault checkout (git repo), read-write. Set in .env.
       - ${VAULT_HOST_PATH:?Set VAULT_HOST_PATH in .env to the vault checkout path}:/vault

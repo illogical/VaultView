@@ -8,17 +8,24 @@ VaultView exists so that both humans and LLM agents can create and update vault 
 
 ## What it does (MVP)
 
-- Browse the AgentVault folder tree and preview any markdown file (rendered), with per-file git status (clean/modified/staged/untracked) and a compare/diff view against HEAD or a chosen ref.
+- Browse the AgentVault folder tree and preview any markdown file (rendered), with per-file git status (clean/modified/staged/staged-new/modified-staged/untracked) and a compare/diff view (HEAD or a chosen ref → working tree, or HEAD → staged).
 - Create a new markdown file, or fully replace an existing one, via REST API — the server enforces AgentVault's existing frontmatter/metadata standard.
 - Do the same operations via an **MCP server**, so agents can act on the vault as native tool calls instead of raw HTTP.
-- Edit files in the browser, using raw markdown with a live preview. Saves are lenient: they warn about non-compliant frontmatter instead of blocking. You can also stage, unstage, discard, and commit from the UI. *(Planned: TASKS Phase 3c/3d.)*
+- Edit files in the browser, using raw markdown with a live preview. Saves are lenient: they warn about non-compliant frontmatter instead of blocking. You can also stage, unstage, discard, and commit from the UI. *(The backend is done: `PUT /api/vault/file/raw` and `POST /api/vault/git/{stage,unstage,discard,commit}`, Phase 3c. The UI is Phase 3d.)*
 - Run as a standalone Docker container, reachable over Tailscale as the Tailscale Service `vault` (`vault.<tailnet>.ts.net`). See "Deploying" below. The earlier HomeBase-adapter approach is retired.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the technical design and [docs/plans/handoffs/2026-08-23-vaultview-kickoff-handoff.md](docs/plans/handoffs/2026-08-23-vaultview-kickoff-handoff.md) for the full project background and decisions.
 
 ## Status
 
-Phases 0–3 of `docs/TASKS.md` are implemented: project scaffolding, the integrated file browser/viewer/git-status/diff feature, the metadata-enforced create/replace REST API, and the MCP server. Next up, per [docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md](docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md): move the runtime to Bun, add the editor and git write UI (ported from DevPlanner's Doc Manager), and package it in Docker as a standalone Tailscale Service. See [docs/TASKS.md](docs/TASKS.md) for current progress and [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the REST/MCP API contracts.
+Done:
+- Phases 0–3: scaffolding, the integrated browser/viewer/git-status/diff feature, the metadata-enforced create/replace REST API, and the MCP server.
+- 3b: the Bun runtime.
+- 3c: the editor and git write backend. Git calls are non-blocking. Single-file stage/unstage/discard/commit is serialized per vault. There is a staged diff, and a lenient raw save with mtime conflict detection.
+- 4: Docker.
+- 5: the standalone Tailscale Service.
+
+Next is Phase 3d, the editor and git UI ported from DevPlanner's Doc Manager, per [docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md](docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md). See [docs/TASKS.md](docs/TASKS.md) for current progress and [docs/SPECIFICATION.md](docs/SPECIFICATION.md) for the REST/MCP API contracts.
 
 ## Tech stack
 
@@ -64,6 +71,8 @@ docker compose up -d --build        # build + (re)start; also how you deploy an 
 docker compose ps                   # should say (healthy)
 curl http://127.0.0.1:17108/api/health
 ```
+
+**Commit author.** The container has no git identity. Commits made through VaultView use `VAULT_GIT_AUTHOR_NAME` / `VAULT_GIT_AUTHOR_EMAIL` from `.env` if set. Otherwise they use the vault's own git config, and failing that `VaultView <vaultview@localhost>`. See `docs/SPECIFICATION.md` §4.3.
 
 One-time host setup, on a machine tagged `tag:dev-service-host`:
 

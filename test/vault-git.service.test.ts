@@ -15,34 +15,34 @@ describe("vault-git.service", () => {
     destroyTestVault(vaultRoot);
   });
 
-  it("reports git as usable in the fixture vault", () => {
-    expect(isGitUsable(vaultRoot)).toBe(true);
+  it("reports git as usable in the fixture vault", async () => {
+    expect(await isGitUsable(vaultRoot)).toBe(true);
   });
 
-  it("returns no entries when the working tree is clean", () => {
-    expect(getGitStatus(vaultRoot)).toEqual([]);
+  it("returns no entries when the working tree is clean", async () => {
+    expect(await getGitStatus(vaultRoot)).toEqual([]);
   });
 
-  it("reports a modified file after an edit", () => {
+  it("reports a modified file after an edit", async () => {
     const target = "00-Inbox/2026-01-01_sample-draft.md";
     writeFileSync(join(vaultRoot, target), "changed content\n", "utf8");
 
-    const entries = getGitStatus(vaultRoot);
+    const entries = await getGitStatus(vaultRoot);
     expect(entries).toContainEqual({ path: target, status: "modified" });
   });
 
-  it("reports an untracked file", () => {
+  it("reports an untracked file", async () => {
     writeFileSync(join(vaultRoot, "00-Inbox", "new-file.md"), "hi\n", "utf8");
 
-    const entries = getGitStatus(vaultRoot, "00-Inbox/new-file.md");
+    const entries = await getGitStatus(vaultRoot, "00-Inbox/new-file.md");
     expect(entries).toContainEqual({ path: "00-Inbox/new-file.md", status: "untracked" });
   });
 
-  it("diffs a modified file against HEAD", () => {
+  it("diffs a modified file against HEAD", async () => {
     const target = "00-Inbox/2026-01-01_sample-draft.md";
     writeFileSync(join(vaultRoot, target), "changed content\n", "utf8");
 
-    const result = getGitDiff(vaultRoot, target);
+    const result = await getGitDiff(vaultRoot, target);
     expect(result.ref).toBe("HEAD");
     expect(result.diff).toContain("changed content");
   });

@@ -67,7 +67,7 @@ VaultView's default routing on create: `00-Inbox/` unless `pathOverride` is give
 
 ## 3. Zod schemas
 
-Defined once in `src/services/` (or a shared `src/schemas.ts`) and imported by both REST routes and MCP tools — never redefined per transport.
+Defined once in `src/schemas/vault.schemas.ts` and imported by both REST routes and MCP tools — never redefined per transport.
 
 ```ts
 const OkfStatus = z.enum(["draft", "stable", "deprecated"]);
@@ -131,12 +131,22 @@ const ListTreeInput = z.object({
   path: z.string().optional(), // subfolder; defaults to vault root
 });
 
+// Per-file git state (§4.2 maps porcelain XY codes onto it).
+const GitState = z.enum([
+  "clean", "modified", "staged",
+  "staged-new",       // first-time add: staged, no HEAD version exists
+  "modified-staged",  // staged changes plus further unstaged edits on top
+  "untracked",
+]);
+
 const FileRecord = z.object({
   path: z.string(),
   frontmatter: z.record(z.string(), z.unknown()),
   body: z.string(),
-  gitStatus: z.enum(["clean", "modified", "staged", "untracked"]).optional(),
+  gitStatus: GitState.optional(),
 });
+// REST GET /api/vault/file additionally returns `mtimeMs: number` (integer ms),
+// sent back as `expectedMtimeMs` on PUT /api/vault/file/raw. MCP vault_read_file does not.
 
 const GitStatusInput = z.object({
   path: z.string().optional(), // single file, or whole-vault status if omitted
@@ -144,7 +154,7 @@ const GitStatusInput = z.object({
 
 const GitStatusEntry = z.object({
   path: z.string(),
-  status: z.enum(["clean", "modified", "staged", "untracked"]),
+  status: GitState,
 });
 
 const GitDiffInput = z.object({
@@ -152,10 +162,50 @@ const GitDiffInput = z.object({
   ref: z.string().optional(), // defaults to comparing working tree against HEAD
 });
 
+const GitDiffMode = z.enum(["working", "staged"]);
+
+// REST-only extension; MCP vault_git_diff keeps GitDiffInput.
+const GitDiffQuery = GitDiffInput.extend({
+  mode: GitDiffMode.default("working"), // working: ref→working tree; staged: ref→index
+});
+
 const GitDiffResult = z.object({
   path: z.string(),
   ref: z.string(),
   diff: z.string(), // unified diff text
+  mode: GitDiffMode.optional(), // present on REST responses; absent from MCP
+});
+
+// Single-file git writes (REST only).
+const GitPathInput = z.object({ path: z.string().min(1) });
+
+const GitCommitInput = z.object({
+  path: z.string().min(1),
+  message: z.string().trim().min(1).max(10_000),
+});
+
+const GitOpResult = z.object({ path: z.string(), state: GitState });
+
+const GitCommitResult = GitOpResult.extend({
+  commit: z.string(),  // full SHA of the new commit
+  message: z.string(), // trimmed message as committed
+});
+
+// Lenient human-editor save (REST only).
+const RawSaveInput = z.object({
+  path: z.string().min(1),
+  content: z.string(),
+  expectedMtimeMs: z.number().int().nonnegative().optional(),
+});
+
+const FrontmatterWarning = z.object({ field: z.string(), message: z.string() });
+
+const RawSaveResult = z.object({
+  path: z.string(),
+  mtimeMs: z.number().int(),
+  lineEndings: z.enum(["lf", "crlf"]),
+  gitStatus: GitState.optional(), // omitted only if git failed after a successful write
+  frontmatterWarnings: z.array(FrontmatterWarning),
 });
 ```
 
@@ -166,16 +216,78 @@ All routes mounted under `/api/vault`. All request bodies/query params validated
 | Method | Path | Input | Output | Notes |
 |---|---|---|---|---|
 | `GET` | `/api/vault/tree` | `ListTreeInput` (query) | folder/file tree, each file annotated with git status | Read-only, no auth needed for status. |
-| `GET` | `/api/vault/file` | `ReadFileInput` (query) | `FileRecord` | `404` if not found; `400` on path traversal (`..` segments, absolute paths escaping vault root). |
+| `GET` | `/api/vault/file` | `ReadFileInput` (query) | `FileRecord` + `mtimeMs` | `404` if not found; `400` on path traversal (`..` segments, absolute paths escaping vault root) or a `.git` path. `mtimeMs` (integer ms) is what the editor sends back as `expectedMtimeMs`. |
 | `POST` | `/api/vault/file` | `CreateFileInput` (body) | `FileRecord` (the written file) | `409` if the derived/overridden path already exists; `400` if `pathOverride` targets a reserved file or escapes the vault root; enforces §5's algorithm. |
 | `PUT` | `/api/vault/file` | `ReplaceFileInput` (body) | `FileRecord` | `404` if path doesn't exist (replace targets an existing file only — use `POST` to create); `400` if the new content's frontmatter fails validation or targets a reserved file; `422` if frontmatter is unparseable. |
-| `GET` | `/api/vault/git/status` | `GitStatusInput` (query) | `GitStatusEntry[]` | Backed by `git status --porcelain=v1`; no credentials required. |
-| `GET` | `/api/vault/git/diff` | `GitDiffInput` (query) | `GitDiffResult` | Backed by `git diff`/`git show`; diffing against a remote ref requires the SSH-mounted credentials (`ARCHITECTURE.md` §5.4). |
+| `PUT` | `/api/vault/file/raw` | `RawSaveInput` (body) | `RawSaveResult` | **Lenient human-editor save** (§5). Writes `content` as given, never rewrites `updated`, reports frontmatter problems as `frontmatterWarnings` instead of rejecting. `400` traversal/`.git`/non-`.md`/folder target; `403` reserved file; `404` missing file (creation stays `POST`); `409 STALE` (`{ currentMtimeMs }`) if `expectedMtimeMs` is given and the file's mtime differs. |
+| `GET` | `/api/vault/git/status` | `GitStatusInput` (query) | `GitStatusEntry[]` | Backed by `git status --porcelain=v1 -z --untracked-files=all` (§4.2); only non-clean files are listed. No credentials required. |
+| `GET` | `/api/vault/git/diff` | `GitDiffQuery` (query) | `GitDiffResult` | `mode=working` (default): `ref`→working tree; `mode=staged`: `ref`→index (`git diff --cached`). `ref` defaults to `HEAD`; it must not start with `-` and must resolve to a commit, else `400 INVALID_REF`. Diffing against a remote ref requires the SSH-mounted credentials (`ARCHITECTURE.md` §5.4). |
+| `POST` | `/api/vault/git/stage` | `GitPathInput` (body) | `GitOpResult` | `git add -- <path>`. Idempotent. |
+| `POST` | `/api/vault/git/unstage` | `GitPathInput` (body) | `GitOpResult` | `git restore --staged -- <path>` (`git rm --cached` when HEAD doesn't exist yet). Keeps the working tree. Idempotent. |
+| `POST` | `/api/vault/git/discard` | `GitPathInput` (body) | `GitOpResult` | `git restore --worktree -- <path>`: drops **unstaged** changes only. `403` for reserved files. `409` for untracked or nothing to discard. |
+| `POST` | `/api/vault/git/commit` | `GitCommitInput` (body) | `GitCommitResult` | `git commit --only -m <message> -- <path>`: commits exactly that file's staged content; other staged files stay staged. `409` unless the file is `staged`/`staged-new`. |
 | `GET` | `/api/health` | none | `{ status: "ok" \| "degraded", vaultReachable: boolean, gitUsable: boolean }` | `200` when the vault root exists and git works against it, `503` otherwise. Used by the container `HEALTHCHECK`. Outside `/api/vault`. |
 
 Any other `/api/*` path returns `404` JSON `{ error: "Not found" }`. In production every non-API path serves the built frontend (`FRONTEND_DIST`) with SPA fallback to `index.html`, so client routes like `/view?path=…` deep-link correctly.
 
-Common error cases across write routes: reserved-file overwrite attempt (`index.md`/`log.md`) → `403`; invalid tag / invalid status enum value → `400` with the offending field named in `issues`.
+Common error cases across write routes: reserved-file overwrite attempt (`index.md`/`log.md`, matched case-insensitively) → `403`; invalid tag / invalid status enum value → `400` with the offending field named in `issues`.
+
+### 4.1 Error bodies for the git routes and the raw save
+
+Errors are `{ error: string, code: string, ... }`:
+
+| Status | `code` | When | Extra fields |
+|---|---|---|---|
+| `400` | `INVALID_PATH` | Path escapes the vault root, names the vault root, or touches `.git` (any case); raw save: target isn't a `.md` file | |
+| `400` | `INVALID_REF` | Diff `ref` starts with `-` or doesn't resolve to a commit | |
+| `400` | (none) | Zod validation failure: `{ error, issues }`, e.g. a blank commit message | `issues` |
+| `403` | `RESERVED_FILE` | `discard` or raw save on `index.md`/`log.md` | |
+| `404` | `NOT_FOUND` | Path is neither on disk nor known to git | |
+| `409` | `NOTHING_STAGED` | `commit` when the file is `clean`, `modified` or `untracked` | `path`, `state` |
+| `409` | `UNSTAGED_CHANGES` | `commit` when the file is `modified-staged` (stage or discard the rest first) | `path`, `state` |
+| `409` | `UNTRACKED` | `discard` on an untracked file. It has no committed copy, so VaultView refuses to delete it | `path`, `state` |
+| `409` | `NOTHING_TO_DISCARD` | `discard` when the file has no unstaged changes | `path`, `state` |
+| `409` | `STALE` | Raw save with an `expectedMtimeMs` that no longer matches | `path`, `currentMtimeMs` |
+| `503` | `GIT_LOCKED` | Another process held `.git/index.lock` through ~1.5 s of retries; header `Retry-After: 1` | |
+| `500` | `GIT_ERROR` | Any other git failure | |
+
+### 4.2 Git state model and operation rules
+
+`git status --porcelain=v1 -z --untracked-files=all` output is parsed by position, never trimmed. Trimming turns `" M"` into `"M "`, which misreports an unstaged edit as staged (DevPlanner Doc Manager doc 11). `-z` keeps paths with spaces and non-ASCII names unquoted. `-uall` lists files inside new untracked folders instead of collapsing them to `folder/`.
+
+| XY | State |
+|---|---|
+| `??` | `untracked` |
+| X and Y both non-space (`MM`, `AM`, `AD`, …) | `modified-staged` |
+| `A␠` | `staged-new` |
+| any other non-space X, Y space | `staged` |
+| X space, Y non-space | `modified` |
+| not listed | `clean` |
+
+| Op | Allowed from | Result |
+|---|---|---|
+| stage | any (no-op when `clean`/`staged`/`staged-new`) | `untracked`→`staged-new`, `modified`→`staged`, `modified-staged`→`staged`/`staged-new` |
+| unstage | any (no-op when nothing is staged) | `staged`→`modified`, `staged-new`→`untracked`, `modified-staged`→`modified` |
+| discard | `modified`, `modified-staged` | `modified`→`clean`, `modified-staged`→`staged`/`staged-new` |
+| commit | `staged`, `staged-new` | →`clean` |
+
+Rules common to every git route:
+- Paths are resolved against the vault root. Escaping it, naming the root itself (for writes), or any `.git` segment is `400`.
+- Responses echo the normalized vault-relative POSIX path.
+- git runs with `--literal-pathspecs`, so `*.md` or `:(top)` is a literal file name and can never widen an operation.
+- Reads run with `GIT_OPTIONAL_LOCKS=0`, so status never takes `index.lock`.
+- Every write (`stage`/`unstage`/`discard`/`commit`, and the raw save) runs under a per-vault in-process lock. The state check and the git command are atomic with respect to other VaultView requests.
+- If another process holds `index.lock`, writes retry with backoff, then return `503 GIT_LOCKED`.
+- Reserved files: `stage`/`unstage`/`commit` are allowed, because they record content and never change it. `discard` is refused because it rewrites the file.
+
+### 4.3 Commit author
+
+The production container has no git identity configured. Name and email are each resolved in this order:
+1. `VAULT_GIT_AUTHOR_NAME` / `VAULT_GIT_AUTHOR_EMAIL` (env or `.env`)
+2. the vault's effective git config (`user.name` / `user.email`), so a host dev run commits as the developer
+3. `VaultView` / `vaultview@localhost`
+
+The resolved identity is used for both author and committer, passed as `GIT_AUTHOR_*`/`GIT_COMMITTER_*` env vars on the commit process. VaultView never writes it to any git config.
 
 ## 5. Metadata enforcement algorithm
 
@@ -199,6 +311,17 @@ Implemented in `vault-file.service.ts`, called by both the REST routes and the M
 5. Set `updated` = today's date, regardless of what the caller's `content` says (never trust caller-supplied `updated`); preserve the caller's `created` value from the parsed content (replace doesn't change original creation date).
 6. Write the full content (with the corrected `updated`) to disk; return the resulting `FileRecord`.
 
+**On raw save (`PUT /api/vault/file/raw`, REST only, for the human editor):** human edits are never blocked by metadata. Agents keep the strict replace above.
+1. Validate input against `RawSaveInput`.
+2. Resolve `path`. Reject traversal, the vault root, `.git` paths and non-`.md` targets (`400`) and reserved files (`403`).
+3. Inside the per-vault write lock (§4.2): `404` if the file doesn't exist. If `expectedMtimeMs` is given and differs from `floor(stat.mtimeMs)`, return `409 STALE` with `currentMtimeMs` and write nothing.
+4. Write `content` exactly as given. It is not re-serialized, `updated` is not touched, and key order and spacing are kept. **One exception:** if the existing file's first line break is CRLF and `content` contains no `\r`, `\n` is written as `\r\n`. A browser textarea always produces LF, and an LF rewrite of a CRLF checkout under `core.autocrlf=true` is a phantom git "modified" with an empty diff. Content that contains any `\r` is written untouched.
+5. Return `RawSaveResult`:
+   - `mtimeMs`: for the next save
+   - `lineEndings`: as written
+   - `gitStatus`: the file's state after the write
+   - `frontmatterWarnings`: the same checks as replace steps 3–4, run in report-only mode (`frontmatter`: missing block or unparseable YAML; `type`; `tags`; `status`). `[]` when compliant.
+
 ## 6. MCP tools
 
 1:1 mirror of the REST routes, same Zod schemas, defined in `src/mcp/tools.ts`, each tool's handler calling the identical service function the REST route calls (per `ARCHITECTURE.md` §5.2 — no second implementation):
@@ -211,6 +334,8 @@ Implemented in `vault-file.service.ts`, called by both the REST routes and the M
 | `vault_replace_file` | `PUT /api/vault/file` | `ReplaceFileInput` | `FileRecord` |
 | `vault_git_status` | `GET /api/vault/git/status` | `GitStatusInput` | `GitStatusEntry[]` |
 | `vault_git_diff` | `GET /api/vault/git/diff` | `GitDiffInput` | `GitDiffResult` |
+
+**REST-only by design (2026-12-22, Phase 3c):** the git write routes (`stage`/`unstage`/`discard`/`commit`), the lenient `PUT /api/vault/file/raw`, the diff `mode` parameter and `GET /api/vault/file`'s `mtimeMs` are for the human UI and have no MCP tools. The agent surface stays the six tools above with unchanged inputs. Its outputs differ in one additive way: `vault_git_status` (and any `gitStatus`) can now report `staged-new` and `modified-staged` (§4.2). Agents write through the metadata-enforcing tools; committing stays a human decision.
 
 MCP tool descriptions (the text an agent sees when deciding whether to call the tool) should state the metadata-enforcement behavior explicitly — e.g. `vault_create_file`'s description should say it validates tags against a controlled vocabulary and will reject unknown tags, so an agent doesn't need to trial-and-error discover this.
 

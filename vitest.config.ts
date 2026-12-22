@@ -12,5 +12,9 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["test/**/*.test.ts"],
+    // Tests drive real git processes against scratch repos; on Windows a
+    // 12-way concurrent stage+commit test alone takes ~4 s, too close to the
+    // 5 s default under load. Matches `bun test --timeout 30000`.
+    testTimeout: 30_000,
   },
 });

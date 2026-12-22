@@ -5,6 +5,8 @@ const COLOR: Record<GitStatus, string> = {
   modified: "bg-red-500",
   untracked: "bg-red-500",
   staged: "bg-blue-500",
+  "staged-new": "bg-blue-500",
+  "modified-staged": "bg-yellow-500",
 };
 
 const LABEL: Record<GitStatus, string> = {
@@ -12,6 +14,8 @@ const LABEL: Record<GitStatus, string> = {
   modified: "Modified",
   untracked: "Untracked",
   staged: "Staged",
+  "staged-new": "Staged (new file)",
+  "modified-staged": "Staged, with unstaged changes",
 };
 
 export function GitStatusDot({ status }: { status: GitStatus }) {

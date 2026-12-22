@@ -3,6 +3,7 @@ import { config } from "../config/config.service.js";
 import {
   CreateFileInput,
   ListTreeInput,
+  RawSaveInput,
   ReadFileInput,
   ReplaceFileInput,
 } from "../schemas/vault.schemas.js";
@@ -10,6 +11,7 @@ import {
   FileExistsError,
   FileNotFoundError,
   FrontmatterParseError,
+  InvalidPathError,
   MetadataValidationError,
   PathTraversalError,
   ReservedFileError,
@@ -18,24 +20,26 @@ import {
   readVaultFile,
   replaceVaultFile,
 } from "../services/vault-file.service.js";
-import { getGitStatus } from "../services/vault-git.service.js";
+import { getFileGitState, getGitStatus, resolveGitPath } from "../services/vault-git.service.js";
+import { getVaultFileMtimeMs, saveRawVaultFile } from "../services/vault-raw-save.service.js";
+import { sendKnownError } from "./http-errors.js";
 
 export const vaultFilesRouter = Router();
 
-function annotateTreeWithGitStatus(vaultRoot: string) {
-  const entries = getGitStatus(vaultRoot);
+async function annotateTreeWithGitStatus(vaultRoot: string) {
+  const entries = await getGitStatus(vaultRoot);
   const statusByPath = new Map(entries.map((e) => [e.path, e.status]));
   return statusByPath;
 }
 
-vaultFilesRouter.get("/tree", (req, res) => {
+vaultFilesRouter.get("/tree", async (req, res) => {
   const parsed = ListTreeInput.safeParse(req.query);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid query", issues: parsed.error.issues });
   }
   try {
     const tree = listTree(config.vaultRoot, parsed.data.path);
-    const statusByPath = annotateTreeWithGitStatus(config.vaultRoot);
+    const statusByPath = await annotateTreeWithGitStatus(config.vaultRoot);
 
     function annotate(nodes: ReturnType<typeof listTree>): unknown[] {
       return nodes.map((node) => ({
@@ -52,18 +56,24 @@ vaultFilesRouter.get("/tree", (req, res) => {
   }
 });
 
-vaultFilesRouter.get("/file", (req, res) => {
+vaultFilesRouter.get("/file", async (req, res) => {
   const parsed = ReadFileInput.safeParse(req.query);
   if (!parsed.success) {
     return res.status(400).json({ error: "Invalid query", issues: parsed.error.issues });
   }
   try {
+    // Refuse .git internals before reading anything (resolveGitPath throws).
+    resolveGitPath(config.vaultRoot, parsed.data.path, { allowRoot: true });
     const record = readVaultFile(config.vaultRoot, parsed.data.path);
-    const statusEntries = getGitStatus(config.vaultRoot, parsed.data.path);
-    const status = statusEntries.find((e) => e.path === record.path)?.status ?? "clean";
-    res.json({ ...record, gitStatus: status });
+    const status = await getFileGitState(config.vaultRoot, record.path);
+    // mtimeMs is REST-only (the MCP vault_read_file output is unchanged): the
+    // editor sends it back as expectedMtimeMs on PUT /file/raw.
+    const mtimeMs = await getVaultFileMtimeMs(config.vaultRoot, record.path);
+    res.json({ ...record, gitStatus: status, mtimeMs });
   } catch (err) {
-    if (err instanceof PathTraversalError) return res.status(400).json({ error: err.message });
+    if (err instanceof PathTraversalError || err instanceof InvalidPathError) {
+      return res.status(400).json({ error: err.message });
+    }
     if (err instanceof FileNotFoundError) return res.status(404).json({ error: err.message });
     throw err;
   }
@@ -105,5 +115,21 @@ vaultFilesRouter.put("/file", (req, res) => {
       return res.status(400).json({ error: err.message, issues: [{ path: [err.field], message: err.message }] });
     }
     throw err;
+  }
+});
+
+// Lenient save for the human editor (plan §A9). Content is written as-is
+// (line endings follow the file's existing style), `updated` is never
+// rewritten, and frontmatter problems come back as warnings, not errors.
+// Agents keep using the strict PUT /file above.
+vaultFilesRouter.put("/file/raw", async (req, res) => {
+  const parsed = RawSaveInput.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ error: "Invalid body", issues: parsed.error.issues });
+  }
+  try {
+    res.json(await saveRawVaultFile(config.vaultRoot, parsed.data));
+  } catch (err) {
+    if (!sendKnownError(res, err)) throw err;
   }
 });

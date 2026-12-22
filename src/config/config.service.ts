@@ -21,8 +21,19 @@ export class ConfigService {
   /** Default `owner` value stamped on files created without one. */
   vaultDefaultOwner = "Matt / Agent";
 
-  /** Name/path of the git binary invoked via spawnSync. */
+  /** Name/path of the git binary invoked via child_process.spawn (async). */
   gitBin = "git";
+
+  /**
+   * Commit author/committer identity for git commits made through VaultView
+   * (VAULT_GIT_AUTHOR_NAME / VAULT_GIT_AUTHOR_EMAIL). Empty means "not set":
+   * each field then falls back to the vault's effective git config
+   * (user.name / user.email), then to "VaultView" / "vaultview@localhost".
+   * The production container has no git identity, so without either the
+   * defaults apply. See vault-git.service.ts resolveCommitIdentity().
+   */
+  gitAuthorName = "";
+  gitAuthorEmail = "";
 
   /**
    * Directory holding the built frontend (`vite build` output). When it
@@ -64,6 +75,12 @@ export class ConfigService {
     }
     if (process.env["GIT_BIN"]) {
       this.gitBin = process.env["GIT_BIN"];
+    }
+    if (process.env["VAULT_GIT_AUTHOR_NAME"]) {
+      this.gitAuthorName = process.env["VAULT_GIT_AUTHOR_NAME"].trim();
+    }
+    if (process.env["VAULT_GIT_AUTHOR_EMAIL"]) {
+      this.gitAuthorEmail = process.env["VAULT_GIT_AUTHOR_EMAIL"].trim();
     }
     if (process.env["FRONTEND_DIST"]) {
       this.frontendDist = resolve(process.env["FRONTEND_DIST"]);

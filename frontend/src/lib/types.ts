@@ -1,4 +1,5 @@
-export type GitStatus = "clean" | "modified" | "staged" | "untracked";
+// Mirrors GitState in src/schemas/vault.schemas.ts (plan §A3).
+export type GitStatus = "clean" | "modified" | "staged" | "staged-new" | "modified-staged" | "untracked";
 
 export interface TreeNode {
   name: string;

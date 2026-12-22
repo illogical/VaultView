@@ -6,6 +6,7 @@ import {
   OkfStatus,
   type CreateFileInputT,
   type FileRecordT,
+  type FrontmatterWarningT,
   type ReplaceFileInputT,
 } from "../schemas/vault.schemas.js";
 
@@ -20,6 +21,9 @@ export class ReservedFileError extends Error {
     super(`Refusing to write reserved file: ${path}`);
   }
 }
+
+/** A path that stays inside the vault but isn't a valid target (vault root, `.git/…`, a folder, a non-markdown file). */
+export class InvalidPathError extends Error {}
 
 export class FileExistsError extends Error {
   constructor(path: string) {
@@ -64,9 +68,10 @@ export function resolveVaultPath(vaultRoot: string, relPath: string): string {
   return target;
 }
 
-function isReservedFile(relPath: string): boolean {
+export function isReservedFile(relPath: string): boolean {
   const base = relPath.split(/[\\/]/).pop() ?? "";
-  return RESERVED_FILENAMES.has(base);
+  // Case-insensitive: on Windows (and a Windows bind mount) INDEX.md *is* index.md.
+  return RESERVED_FILENAMES.has(base.toLowerCase());
 }
 
 function slugify(title: string): string {
@@ -82,7 +87,7 @@ function todayIsoDate(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
-function toRelative(vaultRoot: string, absolutePath: string): string {
+export function toRelative(vaultRoot: string, absolutePath: string): string {
   return relative(resolve(vaultRoot), absolutePath).split(sep).join("/");
 }
 
@@ -142,15 +147,54 @@ function normalizeDateFields(frontmatter: Record<string, unknown>): void {
   }
 }
 
+// One validator, two modes: the strict agent path (create/replace) throws
+// the first issue; the lenient human-editor save (vault-raw-save.service.ts)
+// reports every issue as a warning and writes anyway.
+const MSG_UNPARSEABLE = "Unparseable YAML frontmatter";
+const MSG_NO_FRONTMATTER = "No YAML frontmatter block";
+const MSG_TYPE = "Frontmatter is missing a non-empty 'type'";
+const MSG_TAGS = "Invalid tags: must be 2-5 entries from the controlled vocabulary";
+const MSG_STATUS = "Invalid status: must be draft, stable, or deprecated";
+
+function typeIssue(frontmatter: Record<string, unknown>): FrontmatterWarningT | undefined {
+  const type = frontmatter["type"];
+  return typeof type === "string" && type.trim() !== "" ? undefined : { field: "type", message: MSG_TYPE };
+}
+
+function tagAndStatusIssues(frontmatter: Record<string, unknown>): FrontmatterWarningT[] {
+  const issues: FrontmatterWarningT[] = [];
+  if (!ControlledTag.array().min(2).max(5).safeParse(frontmatter["tags"]).success) {
+    issues.push({ field: "tags", message: MSG_TAGS });
+  }
+  if (!OkfStatus.safeParse(frontmatter["status"]).success) {
+    issues.push({ field: "status", message: MSG_STATUS });
+  }
+  return issues;
+}
+
 function assertValidTagsAndStatus(frontmatter: Record<string, unknown>): void {
-  const tagsResult = ControlledTag.array().min(2).max(5).safeParse(frontmatter["tags"]);
-  if (!tagsResult.success) {
-    throw new MetadataValidationError("Invalid tags: must be 2-5 entries from the controlled vocabulary", "tags");
+  const first = tagAndStatusIssues(frontmatter)[0];
+  if (first) throw new MetadataValidationError(first.message, first.field);
+}
+
+/**
+ * Report-only run of the same checks replace enforces: YAML parses, a
+ * non-empty `type`, 2–5 controlled-vocabulary tags, an OKF `status`.
+ * Returns [] for a compliant document; never throws.
+ */
+export function collectFrontmatterIssues(content: string): FrontmatterWarningT[] {
+  // matter.test() checks for an opening `---` fence. (`parsed.matter` is not
+  // reliable: gray-matter leaves it undefined on cached and empty inputs.)
+  if (!matter.test(content)) return [{ field: "frontmatter", message: MSG_NO_FRONTMATTER }];
+  let parsed: matter.GrayMatterFile<string>;
+  try {
+    parsed = matter(content);
+  } catch {
+    return [{ field: "frontmatter", message: MSG_UNPARSEABLE }];
   }
-  const statusResult = OkfStatus.safeParse(frontmatter["status"]);
-  if (!statusResult.success) {
-    throw new MetadataValidationError("Invalid status: must be draft, stable, or deprecated", "status");
-  }
+  const frontmatter = parsed.data as Record<string, unknown>;
+  const type = typeIssue(frontmatter);
+  return [...(type ? [type] : []), ...tagAndStatusIssues(frontmatter)];
 }
 
 export function createVaultFile(vaultRoot: string, input: CreateFileInputT): FileRecordT {
@@ -205,13 +249,11 @@ export function replaceVaultFile(vaultRoot: string, input: ReplaceFileInputT): F
   try {
     parsed = matter(input.content);
   } catch {
-    throw new FrontmatterParseError("Unparseable YAML frontmatter");
+    throw new FrontmatterParseError(MSG_UNPARSEABLE);
   }
   const frontmatter = parsed.data as Record<string, unknown>;
   normalizeDateFields(frontmatter);
-  if (!frontmatter["type"] || typeof frontmatter["type"] !== "string" || frontmatter["type"].trim() === "") {
-    throw new FrontmatterParseError("Frontmatter is missing a non-empty 'type'");
-  }
+  if (typeIssue(frontmatter)) throw new FrontmatterParseError(MSG_TYPE);
 
   assertValidTagsAndStatus(frontmatter);
 

@@ -69,11 +69,24 @@ export const ListTreeInput = z.object({
   path: z.string().optional(),
 });
 
+// Per-file git state, matching DevPlanner Doc Manager's final model
+// (docs/features/2026-12-21-bun-editor-git-ui-standalone-deploy.md §A3):
+// staged-new = first-time add (no HEAD version); modified-staged = staged
+// changes plus further unstaged edits.
+export const GitState = z.enum([
+  "clean",
+  "modified",
+  "staged",
+  "staged-new",
+  "modified-staged",
+  "untracked",
+]);
+
 export const FileRecord = z.object({
   path: z.string(),
   frontmatter: z.record(z.string(), z.unknown()),
   body: z.string(),
-  gitStatus: z.enum(["clean", "modified", "staged", "untracked"]).optional(),
+  gitStatus: GitState.optional(),
 });
 
 export const GitStatusInput = z.object({
@@ -82,7 +95,7 @@ export const GitStatusInput = z.object({
 
 export const GitStatusEntry = z.object({
   path: z.string(),
-  status: z.enum(["clean", "modified", "staged", "untracked"]),
+  status: GitState,
 });
 
 export const GitDiffInput = z.object({
@@ -90,10 +103,60 @@ export const GitDiffInput = z.object({
   ref: z.string().optional(),
 });
 
+export const GitDiffMode = z.enum(["working", "staged"]);
+
+// REST-only extension of GitDiffInput (the MCP vault_git_diff schema stays
+// GitDiffInput): mode=staged diffs HEAD→index instead of HEAD→working tree.
+export const GitDiffQuery = GitDiffInput.extend({
+  mode: GitDiffMode.default("working"),
+});
+
 export const GitDiffResult = z.object({
   path: z.string(),
   ref: z.string(),
   diff: z.string(),
+  mode: GitDiffMode.optional(),
+});
+
+// Single-file git write operations (REST only — not exposed as MCP tools).
+export const GitPathInput = z.object({
+  path: z.string().min(1),
+});
+
+export const GitCommitInput = z.object({
+  path: z.string().min(1),
+  message: z.string().trim().min(1, "Commit message is required").max(10_000),
+});
+
+export const GitOpResult = z.object({
+  path: z.string(),
+  state: GitState,
+});
+
+export const GitCommitResult = GitOpResult.extend({
+  commit: z.string(), // full SHA of the new commit
+  message: z.string(),
+});
+
+// Lenient human-editor save (PUT /api/vault/file/raw). Content is written
+// verbatim; frontmatter problems are reported, never enforced.
+export const RawSaveInput = z.object({
+  path: z.string().min(1),
+  content: z.string(),
+  expectedMtimeMs: z.number().int().nonnegative().optional(),
+});
+
+export const FrontmatterWarning = z.object({
+  field: z.string(),
+  message: z.string(),
+});
+
+export const RawSaveResult = z.object({
+  path: z.string(),
+  mtimeMs: z.number().int(), // pass back as expectedMtimeMs on the next save
+  lineEndings: z.enum(["lf", "crlf"]), // as written; follows the file's existing style
+  gitStatus: GitState.optional(), // omitted only if git itself failed after a successful write
+  frontmatterWarnings: z.array(FrontmatterWarning),
 });
 
 export type OkfStatusT = z.infer<typeof OkfStatus>;
@@ -108,3 +171,10 @@ export type GitStatusInputT = z.infer<typeof GitStatusInput>;
 export type GitStatusEntryT = z.infer<typeof GitStatusEntry>;
 export type GitDiffInputT = z.infer<typeof GitDiffInput>;
 export type GitDiffResultT = z.infer<typeof GitDiffResult>;
+export type GitStateT = z.infer<typeof GitState>;
+export type GitDiffModeT = z.infer<typeof GitDiffMode>;
+export type GitOpResultT = z.infer<typeof GitOpResult>;
+export type GitCommitResultT = z.infer<typeof GitCommitResult>;
+export type RawSaveInputT = z.infer<typeof RawSaveInput>;
+export type RawSaveResultT = z.infer<typeof RawSaveResult>;
+export type FrontmatterWarningT = z.infer<typeof FrontmatterWarning>;

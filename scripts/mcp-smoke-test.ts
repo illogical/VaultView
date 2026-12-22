@@ -43,9 +43,11 @@ async function main() {
     ["vault_git_diff", { path: samplePath }],
   ];
 
+  const failures: string[] = [];
   for (const [name, args] of calls) {
     const result = await client.callTool({ name, arguments: args });
     const status = result.isError ? "ERROR" : "OK";
+    if (result.isError) failures.push(name);
     console.log(`\n[${status}] ${name}`);
     const text = Array.isArray(result.content) ? result.content[0]?.text : undefined;
     console.log(typeof text === "string" ? text.slice(0, 500) : result);
@@ -54,6 +56,10 @@ async function main() {
   await client.close();
   await server.close();
   destroyTestVault(vaultRoot);
+  if (failures.length > 0) {
+    console.error(`\nMCP smoke test FAILED: ${failures.join(", ")}`);
+    process.exit(1);
+  }
   console.log("\nMCP smoke test complete.");
 }
 

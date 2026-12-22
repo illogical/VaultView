@@ -82,17 +82,17 @@ Plan: `docs/features/2026-12-22-bottom-browser-diff-markdown-ui.md`.
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK
-- [ ] `docker-compose.dev.yml`: bind-mounted repo, named `node_modules` volume, `bun --watch` backend (nodemon `--legacy-watch` fallback), Vite (`CHOKIDAR_USEPOLLING=true`) frontend
+- [x] ~~`docker-compose.dev.yml`~~ → **one dev-mode instance** in `docker-compose.yml` (decided 2026-12-22; plan: `docs/features/2026-12-22-single-docker-dev-instance.md`). It has a bind-mounted repo, named `node_modules` volumes, a nodemon `--legacy-watch` backend (`bun --watch` missed bind-mount changes), and a polling Vite frontend on 17114 proxying `/api` to Express on 4000
 - [x] Container-only git settings in `docker/entrypoint.sh`: `safe.directory`, `core.fileMode false`, `core.autocrlf true` (the vault is a CRLF Windows checkout; verified container `git status` matches the host: clean). 2026-12-22: `core.fileMode=false` is also set through `GIT_CONFIG_*` env, because a global setting loses to a vault's own `.git/config`, and Windows git writes `filemode = true` there. Without it every tracked file showed as modified (436 of 436 in a scratch-copy test).
-- [x] `docker-compose.yml`: production, `runtime` stage image, no source bind mounts, `restart: unless-stopped`
+- [x] `docker-compose.yml`: `restart: unless-stopped`. It was the `runtime` image until 2026-12-22 and is now the `dev` stage (see above); the `runtime` stage stays in the Dockerfile, unused
 - [x] Mount the vault read-write at `/vault` from `VAULT_HOST_PATH` (set in `.env`)
 - [ ] Mount host SSH agent/keys read-only, only needed once fetch/pull/remote compare lands (`safe.directory` is already done in the entrypoint)
-- [ ] Manual verification: `docker compose -f docker-compose.dev.yml up`, confirm hot reload on both backend and frontend, confirm `git status`/`git diff` work inside the container against the mounted vault
+- [x] Manual verification (2026-12-22): `docker compose up -d --build` → healthy. A frontend edit made on the host was served by Vite at once, and a backend edit restarted the server. `git status` in the container matches the host for the vault (both clean). The tailnet Host header is accepted, an unknown one gets 403, and the live-update websocket upgrades
 
 ## Phase 5 — Standalone Tailscale Service (replaces the retired HomeBase adapter)
 
-- [x] Prod compose publishes the app on `127.0.0.1:17108` only (no LAN exposure)
-- [x] On the `tag:dev-service-host` host: define `svc:vault` (tcp:443) in the admin console, then `tailscale serve --service=svc:vault --https=443 http://127.0.0.1:17108` (tiny-tower, 2026-12-22)
+- [x] Compose publishes the app on loopback only: `127.0.0.1:17114` since 2026-12-22 (was 17108)
+- [x] On the `tag:dev-service-host` host: define `svc:vault` (tcp:443) in the admin console, then `tailscale serve --service=svc:vault --https=443 http://127.0.0.1:17108` (tiny-tower, 2026-12-22); repointed to `http://127.0.0.1:17114` the same day
 - [x] Production server serves the built frontend as a SPA from the same Express app (`FRONTEND_DIST`; unknown `/api/*` stays JSON 404)
 - [x] Health endpoint (vault reachable, `git` usable; 503 `degraded` otherwise) for the container healthcheck
 - [x] Tailnet policy file updated (`grants`, `autoApprovers.services`) and returned to Matt to apply

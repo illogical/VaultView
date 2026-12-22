@@ -64,17 +64,19 @@ bun run build && bun run start   # production build of the backend, served on Bu
 bun run build:frontend  # production build of the browser UI into frontend/dist
 ```
 
-A Docker-based dev loop (bind-mounted source, hot reload via `bun --watch` + Vite, SSH-mounted git credentials) is planned for Phase 4 — see `docs/ARCHITECTURE.md` §3.
+Outside Docker, Vite serves on http://localhost:17114, with Express on 4000 behind it. The usual way to run VaultView is the Docker instance below, which hot-reloads too. The two can't run at the same time, because both use port 17114.
 
 ## Deploying (Docker + Tailscale Service)
 
-Production runs as one container. Its port is published on loopback only, and the host's Tailscale exposes it as `svc:vault` → `https://vault.<tailnet>.ts.net` (see `docs/ARCHITECTURE.md` §4).
+VaultView runs as **one Docker container in dev mode**. The repo is bind-mounted, so a saved change is live right away, with no rebuild: Vite hot-reloads the UI and nodemon restarts the backend. Its port (17114) is published on loopback only, and the host's Tailscale exposes it as `svc:vault` → `https://vault.<tailnet>.ts.net` (see `docs/ARCHITECTURE.md` §3–4).
 
 ```bash
-# .env (git-ignored): VAULT_HOST_PATH=<path to the vault checkout>, VAULTVIEW_HOST_PORT=17108
-docker compose up -d --build        # build + (re)start; also how you deploy an update
+# .env (git-ignored): VAULT_HOST_PATH=<path to the vault checkout>, VAULTVIEW_HOST_PORT=17114
+docker compose up -d --build        # first start, or after a Dockerfile change
+docker compose restart              # after a dependency (package.json / bun.lock) change
+docker compose logs -f              # watch the backend restart and Vite hot-update as you save
 docker compose ps                   # should say (healthy)
-curl http://127.0.0.1:17108/api/health
+curl http://127.0.0.1:17114/api/health
 ```
 
 **Commit author.** The container has no git identity. Commits made through VaultView use `VAULT_GIT_AUTHOR_NAME` / `VAULT_GIT_AUTHOR_EMAIL` from `.env` if set. Otherwise they use the vault's own git config, and failing that `VaultView <vaultview@localhost>`. See `docs/SPECIFICATION.md` §4.3.
@@ -82,7 +84,7 @@ curl http://127.0.0.1:17108/api/health
 One-time host setup, on a machine tagged `tag:dev-service-host`:
 
 ```bash
-tailscale serve --service=svc:vault --https=443 http://127.0.0.1:17108
+tailscale serve --service=svc:vault --https=443 http://127.0.0.1:17114
 ```
 
 **Surviving reboots.** Nothing needs a scheduled task:

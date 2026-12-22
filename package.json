@@ -7,7 +7,9 @@
   "scripts": {
     "dev": "concurrently -n backend,frontend -c blue,green \"bun:dev:backend\" \"bun:dev:frontend\"",
     "dev:backend": "bun --watch src/dev.ts",
+    "dev:backend:poll": "nodemon --legacy-watch --polling-interval 500 --watch src --ext ts,json --exec \"bun src/dev.ts\"",
     "dev:frontend": "bun run --cwd frontend dev",
+    "dev:docker": "concurrently -n backend,frontend -c blue,green \"bun:dev:backend:poll\" \"bun:dev:frontend\"",
     "build": "tsc -p tsconfig.json",
     "build:frontend": "bun run --cwd frontend build",
     "start": "bun dist/src/index.js",
@@ -29,6 +31,7 @@
     "@types/node": "^24.0.0",
     "@types/supertest": "^6.0.2",
     "concurrently": "^9.1.0",
+    "nodemon": "^3.1.14",
     "supertest": "^7.0.0",
     "typescript": "^7.0.2",
     "vitest": "^4.1.10"

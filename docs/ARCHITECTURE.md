@@ -46,18 +46,22 @@ Base image: `oven/bun`.
 - **`dev`**: `bun install --frozen-lockfile` only, no bundling — source is bind-mounted at runtime, watchers do the compiling.
 - **`runtime`**: `bun install --frozen-lockfile --production`, copies the `build` stage's `dist/`, no dev tooling.
 
-`docker-compose.dev.yml`:
-- Bind-mounts the full repo (`.:/app`); a **named volume** for `node_modules` so the bind mount doesn't shadow container-installed deps.
-- Backend hot reload: `bun --watch src/dev.ts`. If file-change events don't come through the Windows bind mount, fall back to `nodemon --legacy-watch --watch src --ext ts,json --exec 'bun src/dev.ts'`.
-- Frontend hot reload: Vite dev server with `CHOKIDAR_USEPOLLING=true`.
-- Both use polling because native filesystem-event watching is unreliable through Windows Docker Desktop's bind-mount layer.
+A project chooses one of two compose setups:
+- **A prod/dev pair** (e.g. MemoryApi): `docker-compose.yml` runs the `runtime` image (rebuild to deploy, no bind mounts), with a dev-mode instance beside it on its own port.
+- **One dev-mode instance** for simple, non-critical apps. **VaultView does this** (decided 2026-12-22): `docker-compose.yml` runs the `dev` stage, so every saved change is live without a rebuild. The `runtime` stage stays in the Dockerfile for a frozen build if one is ever wanted.
 
-`docker-compose.yml` (production): rebuild-to-deploy, no bind mounts, `runtime` stage image.
+A dev-mode instance:
+- Bind-mounts the full repo (`.:/app`), with **named volumes** over each `node_modules` (root and `frontend/`), so the Linux dependencies stay apart from the host's Windows ones. The container command runs `bun install --frozen-lockfile` for both before starting (a no-op when nothing changed), so a dependency change needs a restart, not a rebuild.
+- Backend hot reload: `nodemon --legacy-watch --watch src --ext ts,json --exec 'bun src/dev.ts'` (`bun run dev:backend:poll`). `bun --watch` was tried first and never saw changes through the Windows bind mount (verified 2026-12-22). On the host itself, `bun run dev` keeps `bun --watch`.
+- Frontend hot reload: Vite's dev server with polling (`VITE_USE_POLLING=true` → `server.watch.usePolling`).
+- Both poll because native filesystem events don't cross Windows Docker Desktop's bind-mount layer.
+- **One published port**: Vite's dev server, which proxies `/api` to the backend inside the same container. VaultView: Vite on **17114**; Express on 4000, which isn't published. The health check goes through the proxy, so it covers both servers.
+- Vite's `allowedHosts` accepts `localhost`, `127.0.0.1` and the generic `.ts.net` suffix, plus names in `VAULTVIEW_ALLOWED_HOSTS` (`.env`). No tailnet name is committed. Vite's live-update websocket reuses the page's host and port, so it works through `tailscale serve` on 443 with no extra config.
 
 ## 4. Tailnet exposure *(standard)*
 
 Each app is its own Docker Compose project. Tailscale runs on the **host**, not in a container, which matches every other service on the tailnet. HomeBase is not involved.
-- The app container publishes its port to **loopback only** (VaultView: `127.0.0.1:17108`), never to the LAN.
+- The app container publishes its port to **loopback only** (VaultView: `127.0.0.1:17114`; 17108 was retired on 2026-12-22), never to the LAN.
 - The host is tagged `tag:dev-service-host` and advertises a **Tailscale Service** with `tailscale serve --service=svc:<app> --https=443 http://127.0.0.1:<port>`. VaultView is `svc:vault`, reachable at `vault.<tailnet>.ts.net`.
 - Access control lives in the tailnet policy file: a `grants` entry for who may reach `svc:<app>` on 443, and an `autoApprovers.services` entry approving `tag:dev-service-host` to advertise it. No new tags or auth keys are needed per app.
 - Never commit the real tailnet name; docs use `<tailnet>`.

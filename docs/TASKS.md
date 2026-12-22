@@ -125,7 +125,7 @@ Plan: `docs/features/2026-12-22-diff-viewer-test-coverage.md`.
 - [x] Component tests with happy-dom + Testing Library (`diff-view.test.tsx`, setup in `__tests__/support/dom.ts`): both layouts draw both files for every case, counts, word highlights, filler, F7/Shift+F7 and the arrow buttons, folds and gaps, collapse toggle, reset on a new diff
 - [x] Playwright (`bun run test:e2e`, `e2e/`): scratch vault on ports 17190/4190, side-by-side cells line up (wrapped lines, filler), F7 scrolling, fold and persisted collapse, staged/working tabs, screenshots of both layouts
 - [x] Fixes the tests found: opened folds leaked between layouts (now kept per layout); F7 did nothing while the Collapse checkbox had focus (only text fields swallow it now); multi-file diffs sized the second file's first gap from the first file
-- [ ] Known limitation, recorded as `it.todo`: lines in a modified block pair by position, so an insertion above an edit lines up unrelated lines (visible in the `code-ts-refactor` screenshot)
+- [x] Lines in a modified block pair by similarity, not position (was an `it.todo`; plan: `docs/features/2026-12-22-similarity-line-pairing.md`). A weighted LCS over word-overlap scores (threshold 0.5) picks non-crossing pairs. Lines between those pairs pair by position, and only the surplus gets filler. Blocks over 50×50 lines fall back to positional pairing. `code-ts-refactor` now shows `loadConfig` beside `readConfig`; its two screenshot baselines are updated (2026-12-22)
 
 ## Phase 4 — Docker dev/prod setup
 

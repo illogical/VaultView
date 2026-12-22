@@ -118,7 +118,7 @@ These are proven UI patterns from DevPlanner's SourceManager worth reimplementin
 - **Bottom file-browser panel** (DevPlanner's layout): a panel above a bottom bar, so the folder and file columns get the full window width and the page keeps its own. The bar shows the open file's breadcrumb and git state, and a chevron slides the panel up or down. VaultView's panel can also be resized by dragging its top edge, and its open state and height persist. Files are listed in as many columns as fit, as date stamp plus title (`parseVaultFilename`).
 - **Markdown preview pane**: custom heading colors, styled blockquotes, syntax-highlighted code blocks, readable line length (don't let prose stretch full-width on wide screens).
 - **Git status dot**: small colored circle badge next to a filename, using the git status colors in §1.
-- **Compare/diff view**, modeled on JetBrains IDEs: side-by-side panes with aligned rows, or a unified column. Inserted, deleted and modified blocks have their own colors, with word-level highlights inside modified lines. A center band joins each block across the panes. Unchanged runs fold to "N unchanged lines", and F7 / Shift+F7 step through the differences.
+- **Compare/diff view**, modeled on JetBrains IDEs: side-by-side panes with aligned rows, or a unified column. Inserted, deleted and modified blocks have their own colors, with word-level highlights inside modified lines. Inside a modified block, lines pair with the most similar line on the other side, and an inserted or dropped line gets filler. A center band joins each block across the panes. Unchanged runs fold to "N unchanged lines", and F7 / Shift+F7 step through the differences.
 
 ## 5. Accessibility
 

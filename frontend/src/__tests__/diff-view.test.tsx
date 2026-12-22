@@ -102,10 +102,11 @@ describe("DiffView toolbar and highlights", () => {
     setPrefs({ collapse: false });
     const { container } = show(corpusCase("delete-and-edit").full);
     const modified = rows(container).filter((r) => r.dataset["kind"] === "modified");
+    // The dropped lines get filler; the edited line pairs with its revision.
     expect(modified.map((r) => [r.dataset["old"] ?? null, r.dataset["new"] ?? null])).toEqual([
-      ["2", "2"],
+      ["2", null],
       ["3", null],
-      ["4", null],
+      ["4", "2"],
     ]);
   });
 

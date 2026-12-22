@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type DiffRow, foldUnchanged, parseUnifiedDiff, toUnified, wordSegments } from "../lib/diff-model.js";
+import {
+  type DiffRow,
+  foldUnchanged,
+  lineSimilarity,
+  MAX_ALIGN_CELLS,
+  parseUnifiedDiff,
+  toUnified,
+  wordSegments,
+} from "../lib/diff-model.js";
 
 const HEADER = "diff --git a/n.md b/n.md\nindex 1111111..2222222 100644\n--- a/n.md\n+++ b/n.md\n";
 
@@ -98,6 +106,78 @@ describe("parseUnifiedDiff", () => {
       { kind: "gap", count: 19 },
       { kind: "gap", count: 4 },
     ]);
+  });
+});
+
+/** A modified block: the removed lines, then the added lines. */
+function block(removed: string[], added: string[]): string {
+  const body = [...removed.map((l) => `-${l}`), ...added.map((l) => `+${l}`)].join("\n");
+  return `${HEADER}@@ -1,${removed.length} +1,${added.length} @@\n${body}\n`;
+}
+const pairs = (rows: DiffRow[]) => rows.map((r) => [r.left?.text ?? null, r.right?.text ?? null]);
+
+describe("pairing lines of a modified block by similarity", () => {
+  it("scores lines by shared words", () => {
+    expect(lineSimilarity("same", "same")).toBe(1);
+    expect(lineSimilarity("First paragraph.", "First paragraph, revised.")).toBeGreaterThan(0.7);
+    expect(lineSimilarity("First paragraph.", "An inserted sentence.")).toBeLessThan(0.2);
+    expect(lineSimilarity("  ", "\t")).toBe(0);
+  });
+
+  it("an inserted line above an edit gets filler, and the edit pairs with its original", () => {
+    const rows = rowsOf(block(["the quick fox"], ["a new first line", "the slow fox"]));
+    expect(pairs(rows)).toEqual([
+      [null, "a new first line"],
+      ["the quick fox", "the slow fox"],
+    ]);
+    expect(rows[1]?.right?.segments?.filter((s) => s.changed).map((s) => s.text)).toEqual(["slow"]);
+    expect(rows[0]?.right?.segments).toBeUndefined();
+  });
+
+  it("a dropped line above an edit gets filler on the right", () => {
+    expect(pairs(rowsOf(block(["drop me", "keep this text", "end"], ["keep that text"])))).toEqual([
+      ["drop me", null],
+      ["keep this text", "keep that text"],
+      ["end", null],
+    ]);
+  });
+
+  it("an unrelated one-for-one rewrite stays on one row", () => {
+    expect(pairs(rowsOf(block(["alpha"], ["omega"])))).toEqual([["alpha", "omega"]]);
+  });
+
+  it("lines between matches pair by position", () => {
+    expect(pairs(rowsOf(block(["head one", "x", "y", "tail two"], ["head 1", "p", "tail 2"])))).toEqual([
+      ["head one", "head 1"],
+      ["x", "p"],
+      ["y", null],
+      ["tail two", "tail 2"],
+    ]);
+  });
+
+  it("keeps both sides in order: crossing matches are not taken", () => {
+    // Each new line matches the other old line, so only one of the two pairs can stand.
+    const rows = rowsOf(block(["alpha beta gamma", "delta epsilon zeta"], ["delta epsilon eta", "alpha beta theta"]));
+    expect(rows.flatMap((r) => (r.left ? [r.left.no] : []))).toEqual([1, 2]);
+    expect(rows.flatMap((r) => (r.right ? [r.right.no] : []))).toEqual([1, 2]);
+    expect(rows).toHaveLength(3);
+  });
+
+  it("a block above the size cap pairs by position", () => {
+    const n = Math.ceil(Math.sqrt(MAX_ALIGN_CELLS)) + 1;
+    const removed = Array.from({ length: n }, (_, i) => `old line ${i}`);
+    const added = ["inserted", ...removed.map((l) => `${l} changed`)];
+    expect(pairs(rowsOf(block(removed, added)))[0]).toEqual(["old line 0", "inserted"]);
+  });
+
+  it("aligns a 50×50 block quickly", () => {
+    const removed = Array.from({ length: 50 }, (_, i) => `const value${i} = compute(${i}, "some text");`);
+    const added = ["// a new comment", ...removed.slice(0, 49).map((l) => l.replace("some", "other"))];
+    const start = performance.now();
+    const rows = rowsOf(block(removed, added));
+    expect(performance.now() - start).toBeLessThan(500);
+    expect(pairs(rows)[0]).toEqual([null, "// a new comment"]);
+    expect(pairs(rows)[1]).toEqual([removed[0], added[1]]);
   });
 });
 

@@ -85,7 +85,7 @@ Three layers of tests:
   - **F7 ignored after toggling "Collapse unchanged".** Found by Playwright. The checkbox kept focus, and any `<input>` swallowed F7. Now only text fields do (`isTypingTarget`).
   - **Multi-file diffs.** The second file's first gap was sized from where the first file ended. `parseUnifiedDiff` now resets at each `diff --git` header. This is latent today, since DiffPage asks for one file at a time.
 - Still open:
-  - **Pairing by position (gap 2)**, recorded as `it.todo` in `diff-model.corpus.test.ts`. The `code-ts-refactor` screenshot shows it: `export function loadConfig` is paired with the new helper's first line instead of with `export function readConfig`.
+  - ~~**Pairing by position (gap 2)**~~: fixed by [similarity line pairing](2026-12-22-similarity-line-pairing.md). It was recorded as `it.todo` in `diff-model.corpus.test.ts`, and the `code-ts-refactor` screenshot showed it: `export function loadConfig` was paired with the new helper's first line instead of with `export function readConfig`.
   - **Diffs without lines.** A mode-only change and a pure rename still show "No differences". The current behavior is pinned by a test.
 - Setup notes:
   - Playwright must run from a cwd with an uppercase drive letter, or it loads `@playwright/test` twice. `e2e/run.ts` handles that.

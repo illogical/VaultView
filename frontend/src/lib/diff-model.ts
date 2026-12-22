@@ -6,7 +6,9 @@ import { diffWordsWithSpace } from "diff";
  * The viewer follows JetBrains' diff: a run of removed lines followed by
  * added lines is one *modified* block, its lines paired up side by side with
  * word-level highlights; a run with only one side is *deleted* or *added*.
- * Rows are aligned, so a side with fewer lines in a block gets filler (null).
+ * Within a modified block, lines pair by similarity (see alignBlock), so an
+ * inserted line doesn't push its neighbors out of step. Rows are aligned, so
+ * a line with no partner on the other side gets filler (null).
  */
 
 export type RowKind = "equal" | "added" | "deleted" | "modified";
@@ -57,7 +59,12 @@ const HUNK = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/;
  * repeat what the block color already says.
  */
 export function wordSegments(oldText: string, newText: string): { left: Segment[]; right: Segment[] } | undefined {
-  const parts = diffWordsWithSpace(oldText, newText);
+  return segmentsFrom(diffWordsWithSpace(oldText, newText));
+}
+
+type WordParts = ReturnType<typeof diffWordsWithSpace>;
+
+function segmentsFrom(parts: WordParts): { left: Segment[]; right: Segment[] } | undefined {
   const sharesText = parts.some((p) => !p.added && !p.removed && p.value.trim() !== "");
   if (!sharesText) return undefined;
   const left: Segment[] = [];
@@ -67,6 +74,107 @@ export function wordSegments(oldText: string, newText: string): { left: Segment[
     if (!part.removed) right.push({ text: part.value, changed: !!part.added });
   }
   return { left, right };
+}
+
+/** Lines of a modified block pair up only when they are at least this similar. */
+export const SIMILARITY_THRESHOLD = 0.5;
+/** Above this many old×new line pairs, a block pairs by position instead (the alignment is quadratic). */
+export const MAX_ALIGN_CELLS = 2500;
+
+const nonSpaceLength = (s: string) => s.replace(/\s+/g, "").length;
+
+/**
+ * How alike two lines are, 0..1: twice the non-whitespace characters they
+ * share (by word diff) over the non-whitespace characters of both.
+ */
+function similarityOf(oldText: string, newText: string, parts: WordParts): number {
+  if (oldText === newText) return 1;
+  const total = nonSpaceLength(oldText) + nonSpaceLength(newText);
+  if (total === 0) return 0;
+  let shared = 0;
+  for (const p of parts) if (!p.added && !p.removed) shared += nonSpaceLength(p.value);
+  return (2 * shared) / total;
+}
+
+export function lineSimilarity(oldText: string, newText: string): number {
+  return similarityOf(oldText, newText, diffWordsWithSpace(oldText, newText));
+}
+
+/** A line of each side, either of which may be filler, plus the word diff of a real pair. */
+interface Pair {
+  left: LineSide | null;
+  right: LineSide | null;
+  parts?: WordParts;
+}
+
+/** Pairs leftover lines by position; the longer side's surplus gets filler. */
+function pairByPosition(removed: LineSide[], added: LineSide[], out: Pair[]): void {
+  const n = Math.max(removed.length, added.length);
+  for (let i = 0; i < n; i++) out.push({ left: removed[i] ?? null, right: added[i] ?? null });
+}
+
+/**
+ * Pairs the lines of a modified block by similarity (JetBrains-style): a
+ * weighted LCS picks the ordered, non-crossing set of similar pairs with the
+ * highest total score; lines between those anchors pair by position.
+ */
+function alignBlock(removed: LineSide[], added: LineSide[]): Pair[] {
+  const n = removed.length;
+  const m = added.length;
+  const out: Pair[] = [];
+  if (n * m > MAX_ALIGN_CELLS) {
+    pairByPosition(removed, added, out);
+    return out;
+  }
+  const parts: WordParts[][] = [];
+  const score: number[][] = [];
+  for (let i = 0; i < n; i++) {
+    parts.push([]);
+    score.push([]);
+    for (let j = 0; j < m; j++) {
+      const a = (removed[i] as LineSide).text;
+      const b = (added[j] as LineSide).text;
+      const p = diffWordsWithSpace(a, b);
+      parts[i]!.push(p);
+      const s = similarityOf(a, b, p);
+      score[i]!.push(s >= SIMILARITY_THRESHOLD ? s : 0);
+    }
+  }
+  // dp[i][j]: best total over removed[i..] × added[j..] (suffixes, so the backtrack runs forwards).
+  const dp: Float64Array[] = Array.from({ length: n + 1 }, () => new Float64Array(m + 1));
+  for (let i = n - 1; i >= 0; i--) {
+    for (let j = m - 1; j >= 0; j--) {
+      const s = score[i]![j]!;
+      const diag = s > 0 ? s + dp[i + 1]![j + 1]! : 0;
+      dp[i]![j] = Math.max(diag, dp[i + 1]![j]!, dp[i]![j + 1]!);
+    }
+  }
+  let i = 0;
+  let j = 0;
+  let gapOld = 0;
+  let gapNew = 0;
+  const flushGap = () => {
+    pairByPosition(removed.slice(gapOld, i), added.slice(gapNew, j), out);
+  };
+  while (i < n && j < m) {
+    const s = score[i]![j]!;
+    if (s > 0 && dp[i]![j] === s + dp[i + 1]![j + 1]!) {
+      flushGap();
+      out.push({ left: removed[i]!, right: added[j]!, parts: parts[i]![j]! });
+      i++;
+      j++;
+      gapOld = i;
+      gapNew = j;
+    } else if (dp[i]![j] === dp[i + 1]![j]!) {
+      i++;
+    } else {
+      j++;
+    }
+  }
+  i = n;
+  j = m;
+  flushGap();
+  return out;
 }
 
 export function parseUnifiedDiff(diff: string): DiffModel {
@@ -86,12 +194,9 @@ export function parseUnifiedDiff(diff: string): DiffModel {
     if (removed.length === 0 && added.length === 0) return;
     const block = blockCount++;
     if (removed.length > 0 && added.length > 0) {
-      const n = Math.max(removed.length, added.length);
-      for (let i = 0; i < n; i++) {
-        const left = removed[i] ?? null;
-        const right = added[i] ?? null;
+      for (const { left, right, parts } of alignBlock(removed, added)) {
         if (left && right) {
-          const segs = wordSegments(left.text, right.text);
+          const segs = parts ? segmentsFrom(parts) : wordSegments(left.text, right.text);
           if (segs) {
             left.segments = segs.left;
             right.segments = segs.right;

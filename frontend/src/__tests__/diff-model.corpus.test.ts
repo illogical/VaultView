@@ -165,11 +165,47 @@ describe("corpus case shapes", () => {
     expect(partial.rows.filter((r) => r.kind === "gap").length).toBeGreaterThanOrEqual(2);
   });
 
-  // Known limitation (gap 2 in the plan): lines of a modified block pair by
-  // position, so the inserted sentence sits beside "First paragraph." and the
-  // revised line has nothing to compare against. JetBrains would match the
-  // similar lines and show the insertion as filler on the left.
-  it.todo("insert-above-edit pairs 'First paragraph.' with its revision, not with the inserted line");
+  // Lines of a modified block pair by similarity, not by position
+  // (docs/features/2026-12-22-similarity-line-pairing.md): an inserted line
+  // gets filler on the other side instead of pushing its neighbors out of step.
+  const modifiedPairs = (name: string) =>
+    lineRows(model(name))
+      .filter((r) => r.kind === "modified")
+      .map((r) => [r.left?.text ?? null, r.right?.text ?? null]);
+
+  it("insert-above-edit pairs 'First paragraph.' with its revision, not with the inserted line", () => {
+    expect(modifiedPairs("insert-above-edit")).toEqual([
+      [null, "An inserted sentence."],
+      ["First paragraph.", "First paragraph, revised."],
+    ]);
+    const paired = lineRows(model("insert-above-edit")).find((r) => r.left?.text === "First paragraph.");
+    // The revision only adds words, so only the right side has a highlight.
+    expect(paired?.left?.segments?.some((s) => s.changed)).toBe(false);
+    expect(paired?.right?.segments?.filter((s) => s.changed).map((s) => s.text).join("")).toBe(", revised");
+  });
+
+  it("code-ts-refactor pairs loadConfig with readConfig; the new helper gets filler", () => {
+    expect(modifiedPairs("code-ts-refactor")).toEqual([
+      [null, "function requireName(value: { name?: string }) {"],
+      [null, '  if (!value.name) throw new Error("name missing");'],
+      [null, "}"],
+      [null, ""],
+      ["export function loadConfig(path: string) {", "export function readConfig(path: string) {"],
+      ['  if (!parsed.name) throw new Error("name missing");', "  requireName(parsed);"],
+    ]);
+    const renamed = lineRows(model("code-ts-refactor")).find((r) => r.left?.text.includes("loadConfig"));
+    expect(renamed?.left?.segments?.filter((s) => s.changed).map((s) => s.text)).toEqual(["loadConfig"]);
+    expect(renamed?.right?.segments?.filter((s) => s.changed).map((s) => s.text)).toEqual(["readConfig"]);
+  });
+
+  it("code-json-edit lines up the keys and gives the dropped and added keys filler", () => {
+    expect(modifiedPairs("code-json-edit")).toEqual([
+      ['  "port": 4000,', '  "port": 17114,'],
+      ['  "debug": true,', null],
+      ['  "tags": ["a", "b"]', '  "tags": ["a", "b"],'],
+      [null, '  "theme": "cobalt2"'],
+    ]);
+  });
 });
 
 describe("large file", () => {

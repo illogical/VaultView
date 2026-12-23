@@ -163,6 +163,24 @@ Stage B (shared files):
 
 Later: a Recent/Frequent toggle in the sidebar; a frontmatter/tag index for `#tag` search; file icons in the browser's file column; usage following renames.
 
+## Phase 3m — Reveal the open file in the browser, and in-app links (parked)
+
+Design B in `docs/plans/2026-12-22-direction-after-agent-pr-workflow.md`. Parked until the GitHub-only review trial described there decides whether VaultView stays.
+
+- [ ] Opening the browser (Files button, Ctrl/⌘+B, chevron) shows the open file's folder with the file selected and scrolled into view, even after browsing elsewhere or opening the file from a link, the palette or Recent
+- [ ] "Show open file" button in the browser header (and Ctrl/⌘+Shift+E) reveals and focuses the open file; the palette's reveal uses the same store action
+- [ ] Relative links between notes in the preview open in VaultView (`/view?path=…`), with `#heading` anchors; external links open in a new tab; a link to a missing note says so
+- [ ] Tests (store, link resolution, DOM, e2e) and docs
+
+## Phase 3n — Review agent pull requests (parked)
+
+Design C in `docs/plans/2026-12-22-direction-after-agent-pr-workflow.md`. Build only if the trial shows that reviewing PRs on GitHub is a real problem.
+
+- [ ] Backend: GitHub list via GraphQL (token in `.env`, read-only), a bare mirror under `DATA_DIR` fetched on demand, PR file list, full-context diffs and file contents from the mirror
+- [ ] `/pulls` page: PR list (newest first, Open/Merged/All), PR header, file list, Diff/Preview per file, keyboard switching between PRs and files, deep links
+- [ ] Open-PR count on the nav tab, refreshed on focus
+- [ ] Tests and SPECIFICATION.md
+
 ## Phase 4 — Docker dev/prod setup
 
 - [x] 3-stage `Dockerfile` (`build`/`dev`/`runtime`) on `oven/bun`, per `ARCHITECTURE.md` §3; runtime image includes `git` and a `/api/health` HEALTHCHECK
@@ -184,7 +202,9 @@ Later: a Recent/Frequent toggle in the sidebar; a frontmatter/tag index for `#ta
 - [ ] Survive reboots: enable Docker Desktop "Start when you sign in" and Tailscale "Run unattended" on tiny-tower (see README "Deploying")
 - [ ] Follow-up: point DevPlanner `ARTIFACT_BASE_URL` and the agent/Scribe links at the new host
 
-## Phase 6 — Agent skill(s)
+## Phase 6 — Agent skill(s) (deferred 2026-12-22)
+
+> **Deferred, not dropped.** Agents now write to AgentVault through GitHub PRs, guided by AgentVault's own Vault Keeper skill. The proposal is in AgentVault PR #11 (`10-Projects/agentvault/…-vaultkeeper-github-pr-workflow.md`). So the MCP server and this skill have no current user. The MCP code stays as it is, with tests and `mcp:smoke` still passing, but nothing new is added to it. Whether VaultView itself is still needed is open; see `docs/plans/2026-12-22-direction-after-agent-pr-workflow.md`. Pick this up again only if an agent without filesystem or GitHub access needs to write to the vault.
 
 - [ ] `/skills/vaultview-writer/SKILL.md` drafted (done alongside `SPECIFICATION.md` — see repo)
 - [ ] Once Phases 2–3 land and REST/MCP tool names or schemas are final, re-read the skill and correct any drift from `SPECIFICATION.md` §8's contract
